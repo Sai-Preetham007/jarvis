@@ -26,21 +26,34 @@ final class DictationController: ObservableObject {
         engine.onLevel = { [weak self] l in self?.level = l }
 
         hotkey.choice = settings.hotkey
-        hotkey.onDown = { [weak self] in self?.apply(self?.gesture.keyDown(at: Self.now)) }
-        hotkey.onUp = { [weak self] in self?.apply(self?.gesture.keyUp(at: Self.now)) }
-        hotkey.onOtherKey = { [weak self] in self?.apply(self?.gesture.otherKeyPressed()) }
-        hotkey.start()
+        // The event tap delivers on the main run loop.
+        hotkey.onDown = { [weak self] in MainActor.assumeIsolated { self?.apply(self?.gesture.keyDown(at: Self.now)) } }
+        hotkey.onUp = { [weak self] in MainActor.assumeIsolated { self?.apply(self?.gesture.keyUp(at: Self.now)) } }
+        hotkey.onOtherKey = { [weak self] in MainActor.assumeIsolated { self?.apply(self?.gesture.otherKeyPressed()) } }
+        restartHotkeyMonitor()
+
+        // Keep retrying until permission is granted, and re-enable the tap if macOS
+        // ever disables it. The hotkey comes alive without a relaunch.
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.restartHotkeyMonitor() }
+        }
     }
 
     var isActive: Bool { state != .idle }
+
+    /// Whether the global hotkey is currently being received.
+    @Published private(set) var hotkeyActive = false
 
     func setHotkey(_ choice: HotkeyChoice) {
         hotkey.choice = choice
         gesture = HotkeyGesture()
     }
 
-    /// Re-attach keyboard monitors (call after Accessibility is granted).
-    func restartHotkeyMonitor() { hotkey.start() }
+    /// Attach the keyboard tap if it isn't already (no-op when it's running).
+    func restartHotkeyMonitor() {
+        let active = hotkey.ensureRunning()
+        if active != hotkeyActive { hotkeyActive = active }
+    }
 
     /// Download the speech model now, so the first dictation starts instantly.
     func warmUp() {

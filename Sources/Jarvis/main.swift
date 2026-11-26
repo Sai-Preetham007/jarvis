@@ -59,7 +59,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) {
-        let hint = "Hold \(settings.hotkey.title) to talk · tap to toggle"
+        controller.restartHotkeyMonitor()
+        let hint = controller.hotkeyActive
+            ? "Hold \(settings.hotkey.title) to talk · tap to toggle"
+            : "⚠️ Hotkey inactive: grant Accessibility in Settings…"
         menu.items.first?.title = controller.status.isEmpty ? hint : controller.status
     }
 

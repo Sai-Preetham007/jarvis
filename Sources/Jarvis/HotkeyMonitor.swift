@@ -17,7 +17,7 @@ enum HotkeyChoice: String, CaseIterable, Identifiable {
         }
     }
 
-    var keyCode: UInt16 {
+    var keyCode: Int64 {
         switch self {
         case .rightOption: return 61
         case .rightCommand: return 54
@@ -27,55 +27,89 @@ enum HotkeyChoice: String, CaseIterable, Identifiable {
     }
 
     /// Device-specific flag bits, so the left and right keys are told apart.
-    var flagMask: UInt {
+    var flagMask: UInt64 {
         switch self {
         case .rightOption: return 0x40      // NX_DEVICERALTKEYMASK
         case .rightCommand: return 0x10     // NX_DEVICERCMDKEYMASK
         case .rightControl: return 0x2000   // NX_DEVICERCTLKEYMASK
-        case .fn: return NSEvent.ModifierFlags.function.rawValue
+        case .fn: return CGEventFlags.maskSecondaryFn.rawValue
         }
     }
 }
 
-/// Watches the keyboard system-wide for the hotkey going down and up.
-/// Global monitoring needs the Accessibility permission.
+/// Watches the keyboard system-wide for the hotkey going down and up, using a
+/// listen-only CGEvent tap (it observes and never blocks or changes your typing).
+///
+/// The tap can only be created once Accessibility is granted. `ensureRunning()` is
+/// called periodically, so the hotkey starts working as soon as permission appears,
+/// with no relaunch needed.
 final class HotkeyMonitor {
     var choice: HotkeyChoice = .rightOption { didSet { isDown = false } }
     var onDown: (() -> Void)?
     var onUp: (() -> Void)?
     var onOtherKey: (() -> Void)?
 
-    private var monitors: [Any] = []
+    private var tap: CFMachPort?
+    private var source: CFRunLoopSource?
     private var isDown = false
 
-    func start() {
-        stop()
-        let mask: NSEvent.EventTypeMask = [.flagsChanged, .keyDown]
-        if let g = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] e in self?.handle(e) }) {
-            monitors.append(g)
+    var isActive: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
+
+    /// Creates the tap if it isn't running yet. Returns whether the hotkey is live.
+    @discardableResult
+    func ensureRunning() -> Bool {
+        if let tap {
+            if !CGEvent.tapIsEnabled(tap: tap) { CGEvent.tapEnable(tap: tap, enable: true) }
+            return CGEvent.tapIsEnabled(tap: tap)
         }
-        if let l = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] e in self?.handle(e); return e }) {
-            monitors.append(l)
+        let mask = (1 << CGEventType.flagsChanged.rawValue) | (1 << CGEventType.keyDown.rawValue)
+        let callback: CGEventTapCallBack = { _, type, event, refcon in
+            if let refcon {
+                Unmanaged<HotkeyMonitor>.fromOpaque(refcon).takeUnretainedValue().handle(type, event)
+            }
+            return Unmanaged.passUnretained(event)
         }
+        guard let newTap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .listenOnly,
+            eventsOfInterest: CGEventMask(mask),
+            callback: callback,
+            userInfo: Unmanaged.passUnretained(self).toOpaque()
+        ) else {
+            return false // not permitted yet (Accessibility / Input Monitoring)
+        }
+        tap = newTap
+        source = CFMachPortCreateRunLoopSource(nil, newTap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: newTap, enable: true)
+        NSLog("Jarvis: hotkey tap active (\(choice.title))")
+        return true
     }
 
     func stop() {
-        monitors.forEach(NSEvent.removeMonitor)
-        monitors.removeAll()
+        if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
+        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        tap = nil
+        source = nil
+        isDown = false
     }
 
-    private func handle(_ e: NSEvent) {
-        switch e.type {
+    private func handle(_ type: CGEventType, _ event: CGEvent) {
+        switch type {
+        case .tapDisabledByTimeout, .tapDisabledByUserInput:
+            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
         case .keyDown:
-            if e.cgEvent?.getIntegerValueField(.eventSourceUserData) == TextInjector.eventMarker { return }
+            if event.getIntegerValueField(.eventSourceUserData) == TextInjector.eventMarker { return }
             if isDown { onOtherKey?() }
         case .flagsChanged:
-            guard e.keyCode == choice.keyCode else {
+            let code = event.getIntegerValueField(.keyboardEventKeycode)
+            guard code == choice.keyCode else {
                 // Another modifier pressed alongside ours (e.g. ⌥⇧) → it's a shortcut.
                 if isDown { onOtherKey?() }
                 return
             }
-            let pressed = (e.modifierFlags.rawValue & choice.flagMask) != 0
+            let pressed = (event.flags.rawValue & choice.flagMask) != 0
             guard pressed != isDown else { return }
             isDown = pressed
             pressed ? onDown?() : onUp?()
