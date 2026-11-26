@@ -1,0 +1,48 @@
+import Foundation
+import ServiceManagement
+
+enum InsertMode: String, CaseIterable, Identifiable {
+    /// Text appears as you speak and corrects itself in place (like Claude Code).
+    case live
+    /// Text is pasted in one go when you stop. For apps that dislike synthetic typing.
+    case pasteWhenDone
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .live: return "Live typing (streams as you speak)"
+        case .pasteWhenDone: return "Paste when done"
+        }
+    }
+}
+
+final class AppSettings: ObservableObject {
+    private let d = UserDefaults.standard
+
+    @Published var hotkey: HotkeyChoice { didSet { d.set(hotkey.rawValue, forKey: "hotkey") } }
+    @Published var insertMode: InsertMode { didSet { d.set(insertMode.rawValue, forKey: "insertMode") } }
+    @Published var localeID: String { didSet { d.set(localeID, forKey: "localeID") } }
+    @Published var playSounds: Bool { didSet { d.set(playSounds, forKey: "playSounds") } }
+    @Published var showOverlay: Bool { didSet { d.set(showOverlay, forKey: "showOverlay") } }
+    @Published var launchAtLogin: Bool {
+        didSet {
+            do {
+                if launchAtLogin { try SMAppService.mainApp.register() }
+                else { try SMAppService.mainApp.unregister() }
+            } catch {
+                NSLog("Jarvis: launch-at-login change failed: \(error)")
+            }
+        }
+    }
+
+    init() {
+        hotkey = HotkeyChoice(rawValue: d.string(forKey: "hotkey") ?? "") ?? .rightOption
+        insertMode = InsertMode(rawValue: d.string(forKey: "insertMode") ?? "") ?? .live
+        localeID = d.string(forKey: "localeID") ?? Locale.current.identifier
+        playSounds = d.object(forKey: "playSounds") as? Bool ?? true
+        showOverlay = d.object(forKey: "showOverlay") as? Bool ?? true
+        launchAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    var locale: Locale { Locale(identifier: localeID) }
+}

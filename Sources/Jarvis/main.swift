@@ -1,0 +1,135 @@
+import AppKit
+import Combine
+import SwiftUI
+import JarvisCore
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let settings = AppSettings()
+    private lazy var controller = DictationController(settings: settings)
+    private var statusItem: NSStatusItem!
+    private var overlay: OverlayPanel!
+    private var settingsWindow: NSWindow?
+    private var toggleItem: NSMenuItem!
+    private var bag = Set<AnyCancellable>()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        overlay = OverlayPanel(controller: controller)
+        buildMenu()
+        render(.idle)
+
+        controller.$state
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in self?.render($0) }
+            .store(in: &bag)
+
+        NotificationCenter.default.addObserver(forName: .jarvisNeedsPermissions, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.openSettings() }
+        }
+
+        if Permissions.allGranted {
+            controller.warmUp()
+        } else {
+            Task {
+                await Permissions.requestAll()
+                controller.restartHotkeyMonitor()
+                openSettings()
+                controller.warmUp()
+            }
+        }
+    }
+
+    private func buildMenu() {
+        let menu = NSMenu()
+        menu.delegate = self
+        let header = NSMenuItem(title: "Jarvis", action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        menu.addItem(header)
+        toggleItem = NSMenuItem(title: "Start Dictation", action: #selector(toggle), keyEquivalent: "")
+        toggleItem.target = self
+        menu.addItem(toggleItem)
+        menu.addItem(.separator())
+        let s = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        s.target = self
+        menu.addItem(s)
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Quit Jarvis", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        statusItem.menu = menu
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        let hint = "Hold \(settings.hotkey.title) to talk · tap to toggle"
+        menu.items.first?.title = controller.status.isEmpty ? hint : controller.status
+    }
+
+    private func render(_ state: DictationController.State) {
+        let active = state != .idle
+        let image = NSImage(systemSymbolName: active ? "mic.fill" : "mic", accessibilityDescription: "Jarvis")
+        if active {
+            let config = NSImage.SymbolConfiguration(paletteColors: [.systemRed])
+            statusItem.button?.image = image?.withSymbolConfiguration(config)
+        } else {
+            image?.isTemplate = true
+            statusItem.button?.image = image
+        }
+        toggleItem?.title = active ? "Stop Dictation" : "Start Dictation"
+
+        if active && settings.showOverlay {
+            if !overlay.isVisible { overlay.showAtBottomCenter() }
+        } else {
+            overlay.orderOut(nil)
+        }
+    }
+
+    @objc private func toggle() { controller.toggleFromMenu() }
+
+    @objc func openSettings() {
+        if settingsWindow == nil {
+            let w = NSWindow(contentViewController: NSHostingController(
+                rootView: SettingsView(settings: settings, controller: controller)))
+            w.title = "Jarvis Settings"
+            w.styleMask = [.titled, .closable]
+            w.isReleasedWhenClosed = false
+            settingsWindow = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.center()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+}
+
+// Debug mode: `Jarvis --transcribe-file speech.aiff` streams a recording through the
+// same on-device engine and prints interim (~) and final (✓) results as they arrive.
+if let i = CommandLine.arguments.firstIndex(of: "--transcribe-file"), i + 1 < CommandLine.arguments.count {
+    let url = URL(fileURLWithPath: CommandLine.arguments[i + 1])
+    let localeID = CommandLine.arguments.firstIndex(of: "--locale").map { CommandLine.arguments[$0 + 1] } ?? "en_US"
+    let engine = SpeechEngine()
+    var transcript = Transcript()
+    let t0 = Date()
+    engine.onResult = { text, isFinal in
+        transcript.apply(text, isFinal: isFinal)
+        print(String(format: "%5.2fs %@ %@", Date().timeIntervalSince(t0), isFinal ? "✓" : "~", transcript.text))
+    }
+    Task {
+        do {
+            try await engine.start(locale: Locale(identifier: localeID), source: .file(url))
+            try await Task.sleep(for: .seconds(FileFeeder.duration(url) + 0.5))
+            await engine.stop()
+            print("FINAL: \(transcript.text)")
+            exit(0)
+        } catch {
+            print("ERROR: \(error.localizedDescription) (\(error))")
+            exit(1)
+        }
+    }
+    RunLoop.main.run()
+}
+
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory) // menu-bar only, no Dock icon
+    let delegate = AppDelegate()
+    app.delegate = delegate
+    app.run()
+}
