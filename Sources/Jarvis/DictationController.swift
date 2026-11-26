@@ -1,23 +1,44 @@
 import AppKit
 import JarvisCore
 
-/// The heart of Jarvis: hotkey → microphone → streaming recognizer → typed text.
+/// The heart of Jarvis: (hotkey | "Hey Jarvis") → microphone → streaming recognizer → typed text.
 @MainActor
 final class DictationController: ObservableObject {
-    enum State: Equatable { case idle, starting, listening, finishing }
+    enum State: Equatable {
+        case idle
+        /// Mic on, listening only for "Hey Jarvis". Nothing is typed.
+        case armed
+        case starting
+        case listening
+        case finishing
+    }
+
+    /// What started the current dictation; it decides how the dictation ends.
+    enum Trigger { case hotkey, voice }
 
     @Published private(set) var state: State = .idle
     @Published private(set) var transcript = Transcript()
     @Published private(set) var level: Float = 0
     @Published var status: String = ""
+    /// Whether the global hotkey is currently being received.
+    @Published private(set) var hotkeyActive = false
 
     let settings: AppSettings
     private let engine = SpeechEngine()
     private let injector = TextInjector()
     private let hotkey = HotkeyMonitor()
     private var gesture = HotkeyGesture()
+    private var trigger: Trigger = .hotkey
     private var stopRequested = false
     private var cancelRequested = false
+    private var lastSpeechAt: TimeInterval = 0
+    private var dictationStartedAt: TimeInterval = 0
+    private var armTask: Task<Void, Never>?
+
+    /// Voice-started dictation ends after this much silence…
+    private let silenceToStop: TimeInterval = 2.0
+    /// …or this long if nothing at all is said after "Hey Jarvis".
+    private let nothingSaidTimeout: TimeInterval = 6.0
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -32,17 +53,27 @@ final class DictationController: ObservableObject {
         hotkey.onOtherKey = { [weak self] in MainActor.assumeIsolated { self?.apply(self?.gesture.otherKeyPressed()) } }
         restartHotkeyMonitor()
 
-        // Keep retrying until permission is granted, and re-enable the tap if macOS
-        // ever disables it. The hotkey comes alive without a relaunch.
+        // Every 2 s: retry the hotkey tap until permission is granted, and make sure
+        // "Hey Jarvis" listening is running when it should be.
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.restartHotkeyMonitor() }
+            MainActor.assumeIsolated {
+                self?.restartHotkeyMonitor()
+                self?.rearmIfNeeded()
+            }
+        }
+        // Silence detection for voice-started dictation.
+        Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkSilence() }
         }
     }
 
-    var isActive: Bool { state != .idle }
-
-    /// Whether the global hotkey is currently being received.
-    @Published private(set) var hotkeyActive = false
+    /// True while dictating (red mic, overlay visible). Not true while just armed.
+    var isActive: Bool {
+        switch state {
+        case .starting, .listening, .finishing: return true
+        case .idle, .armed: return false
+        }
+    }
 
     func setHotkey(_ choice: HotkeyChoice) {
         hotkey.choice = choice
@@ -63,10 +94,72 @@ final class DictationController: ObservableObject {
                     Task { @MainActor in self.status = String(format: "Downloading speech model… %.0f%%", p * 100) }
                 }
                 status = ""
+                rearmIfNeeded()
             } catch {
                 status = error.localizedDescription
             }
         }
+    }
+
+    // MARK: "Hey Jarvis" wake word
+
+    /// Turn wake listening on or off after the setting changes.
+    func wakeWordSettingChanged() {
+        if settings.wakeWord { rearmIfNeeded() } else { disarm() }
+    }
+
+    private func rearmIfNeeded() {
+        guard settings.wakeWord, state == .idle, armTask == nil, Permissions.allGranted else { return }
+        state = .armed
+        transcript = Transcript()
+        cancelRequested = false
+        armTask = Task {
+            do {
+                try await engine.start(locale: settings.locale)
+            } catch {
+                status = "Hey Jarvis: \(error.localizedDescription)"
+                if state == .armed { state = .idle }
+            }
+            armTask = nil
+        }
+    }
+
+    /// Stop wake listening (frees the mic). Waits until the engine has stopped.
+    private func disarm() {
+        guard state == .armed else { return }
+        state = .idle
+        Task { await armTask?.value; await engine.cancel() }
+    }
+
+    /// Called while armed: look for the wake phrase in what's been heard.
+    private func handleArmed(text: String, isFinal: Bool) {
+        transcript.apply(text, isFinal: isFinal)
+        if WakePhrase.contains(transcript.text) {
+            // Switch the *same* running session into dictation. Words said right
+            // after "Hey Jarvis" ("Hey Jarvis, remind me to…") are already flowing in.
+            trigger = .voice
+            state = .listening
+            stopRequested = false
+            injector.reset()
+            dictationStartedAt = Self.now
+            lastSpeechAt = Self.now
+            sound("Tink")
+            typeCurrent()
+        } else if isFinal {
+            // Throw away chatter, but keep the last words in case the phrase was
+            // split across segments ("… hey" | "Jarvis …").
+            let tail = WakePhrase.tail(transcript.text)
+            transcript = Transcript()
+            if !tail.isEmpty { transcript.apply(tail, isFinal: true) }
+        }
+    }
+
+    private func checkSilence() {
+        guard state == .listening, trigger == .voice else { return }
+        let said = !output().isEmpty
+        let now = Self.now
+        if said, now - lastSpeechAt > silenceToStop { stop() }
+        else if !said, now - dictationStartedAt > nothingSaidTimeout { stop() }
     }
 
     // MARK: Menu actions
@@ -76,20 +169,47 @@ final class DictationController: ObservableObject {
         gesture.reset()
     }
 
-    // MARK: Gesture → actions
+    // MARK: Hotkey gesture → actions
 
     private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     private func apply(_ action: HotkeyGesture.Action?) {
         switch action {
-        case .start?: start()
+        case .start?:
+            if state == .listening, trigger == .voice {
+                // A tap during voice dictation ends it.
+                gesture.reset()
+                stop()
+            } else {
+                start()
+            }
         case .stop?: stop()
         case .cancel?: cancel()
         default: break
         }
     }
 
+    // MARK: Dictation lifecycle
+
     func start() {
+        if state == .armed {
+            // Hotkey pressed while listening for "Hey Jarvis": restart as a normal
+            // hotkey session. The armed session is cancelled first to free the mic.
+            // .starting (not .idle) so the re-arm timer can't grab the mic in between;
+            // cancelRequested drops wake-session results still in flight.
+            state = .starting
+            cancelRequested = true
+            stopRequested = false
+            Task {
+                await armTask?.value
+                await engine.cancel()
+                let releasedAlready = stopRequested // quick push-to-talk during the switch
+                state = .idle
+                start()
+                if releasedAlready { stopRequested = true }
+            }
+            return
+        }
         guard state == .idle else { return }
         guard Permissions.allGranted else {
             gesture.reset()
@@ -99,6 +219,7 @@ final class DictationController: ObservableObject {
             return
         }
         state = .starting
+        trigger = .hotkey
         stopRequested = false
         cancelRequested = false
         transcript = Transcript()
@@ -134,6 +255,7 @@ final class DictationController: ObservableObject {
             level = 0
             gesture.reset()
             sound("Pop")
+            rearmIfNeeded()
         }
     }
 
@@ -152,21 +274,41 @@ final class DictationController: ObservableObject {
             transcript = Transcript()
             state = .idle
             level = 0
+            rearmIfNeeded()
         }
     }
 
     // MARK: Results
 
     private func handle(text: String, isFinal: Bool) {
-        guard state != .idle, !cancelRequested else { return }
-        transcript.apply(text, isFinal: isFinal)
-        if settings.insertMode == .live {
-            injector.update(to: transcript.text)
+        guard !cancelRequested else { return }
+        switch state {
+        case .armed:
+            handleArmed(text: text, isFinal: isFinal)
+        case .starting, .listening, .finishing:
+            let before = output()
+            transcript.apply(text, isFinal: isFinal)
+            if output() != before { lastSpeechAt = Self.now }
+            typeCurrent()
+        case .idle:
+            break
         }
     }
 
+    /// The text that should end up in the target app.
+    private func output() -> String {
+        switch trigger {
+        case .hotkey: return transcript.text
+        case .voice: return WakePhrase.textAfterWake(in: transcript.text) ?? ""
+        }
+    }
+
+    private func typeCurrent() {
+        if settings.insertMode == .live { injector.update(to: output()) }
+    }
+
     private func commit() {
-        let text = transcript.text
+        let text = output()
         switch settings.insertMode {
         case .live: injector.update(to: text)
         case .pasteWhenDone: injector.paste(text)

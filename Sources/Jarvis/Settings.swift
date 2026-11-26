@@ -24,6 +24,8 @@ final class AppSettings: ObservableObject {
     @Published var localeID: String { didSet { d.set(localeID, forKey: "localeID") } }
     @Published var playSounds: Bool { didSet { d.set(playSounds, forKey: "playSounds") } }
     @Published var showOverlay: Bool { didSet { d.set(showOverlay, forKey: "showOverlay") } }
+    /// Listen for "Hey Jarvis" to start dictation hands-free (keeps the mic on).
+    @Published var wakeWord: Bool { didSet { d.set(wakeWord, forKey: "wakeWord") } }
     @Published var launchAtLogin: Bool {
         didSet {
             do {
@@ -41,6 +43,7 @@ final class AppSettings: ObservableObject {
         localeID = d.string(forKey: "localeID") ?? Locale.current.identifier
         playSounds = d.object(forKey: "playSounds") as? Bool ?? true
         showOverlay = d.object(forKey: "showOverlay") as? Bool ?? true
+        wakeWord = d.object(forKey: "wakeWord") as? Bool ?? true
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 

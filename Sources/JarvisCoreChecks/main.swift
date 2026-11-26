@@ -116,7 +116,36 @@ enum HotkeyGestureTests {
     }
 }
 
+enum WakePhraseTests {
+    static func findsWakeAndRemainder() {
+        expect(WakePhrase.textAfterWake(in: "I was just talking about lunch hey Jarvis remind me to buy milk") == "Remind me to buy milk")
+        expect(WakePhrase.textAfterWake(in: "Hi, Jarvis! how do you do?") == "How do you do?")
+        expect(WakePhrase.textAfterWake(in: "OKAY JARVIS, write a note") == "Write a note")
+        expect(WakePhrase.textAfterWake(in: "hey Jarvis") == "")
+        expect(WakePhrase.textAfterWake(in: "hey jarvis,") == "")
+    }
+
+    static func ignoresNonWake() {
+        expect(WakePhrase.textAfterWake(in: "I watched a Jarvis movie") == nil)
+        expect(WakePhrase.textAfterWake(in: "hey there") == nil)
+        expect(!WakePhrase.contains("they jarvis")) // "hey" must be its own word
+        expect(WakePhrase.contains("so hey jarvis"))
+    }
+
+    static func usesFirstWakeOnly() {
+        // Saying "hey Jarvis" again inside the dictation must not cut it off.
+        expect(WakePhrase.textAfterWake(in: "hey jarvis tell them I said hey Jarvis") == "Tell them I said hey Jarvis")
+    }
+
+    static func tailKeepsLastWords() {
+        expect(WakePhrase.tail("so I said hey") == "said hey")
+        expect(WakePhrase.contains(WakePhrase.tail("blah blah hey") + " Jarvis open notes"))
+        expect(WakePhrase.tail("") == "")
+    }
+}
+
 let suites: [(String, [() -> Void])] = [
+    ("WakePhrase", [WakePhraseTests.findsWakeAndRemainder, WakePhraseTests.ignoresNonWake, WakePhraseTests.usesFirstWakeOnly, WakePhraseTests.tailKeepsLastWords]),
     ("TextDiff", [TextDiffTests.correctsTailOnly, TextDiffTests.appendAndClear, TextDiffTests.countsGraphemesNotBytes, TextDiffTests.replayReproducesTarget]),
     ("Transcript", [TranscriptTests.volatileReplacesFinalAppends, TranscriptTests.noSpaceBeforePunctuation, TranscriptTests.trimsLeadingSpace]),
     ("HotkeyGesture", [HotkeyGestureTests.holdIsPushToTalk, HotkeyGestureTests.tapTogglesOnThenOff, HotkeyGestureTests.modifierUseCancels, HotkeyGestureTests.typingWhileLatchedDoesNotCancel, HotkeyGestureTests.resetWhileHeldWaitsForRelease]),

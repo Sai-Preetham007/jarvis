@@ -61,14 +61,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         controller.restartHotkeyMonitor()
         let hint = controller.hotkeyActive
-            ? "Hold \(settings.hotkey.title) to talk · tap to toggle"
+            ? "Hold \(settings.hotkey.title) to talk · tap to toggle" + (settings.wakeWord ? " · or say “Hey Jarvis”" : "")
             : "⚠️ Hotkey inactive: grant Accessibility in Settings…"
         menu.items.first?.title = controller.status.isEmpty ? hint : controller.status
     }
 
     private func render(_ state: DictationController.State) {
-        let active = state != .idle
-        let image = NSImage(systemSymbolName: active ? "mic.fill" : "mic", accessibilityDescription: "Jarvis")
+        // Use the `state` passed in: @Published fires before the property changes.
+        let active = state == .starting || state == .listening || state == .finishing
+        let symbol = active ? "mic.fill" : (state == .armed ? "waveform" : "mic")
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Jarvis")
         if active {
             let config = NSImage.SymbolConfiguration(paletteColors: [.systemRed])
             statusItem.button?.image = image?.withSymbolConfiguration(config)
@@ -112,7 +114,9 @@ if let i = CommandLine.arguments.firstIndex(of: "--transcribe-file"), i + 1 < Co
     let t0 = Date()
     engine.onResult = { text, isFinal in
         transcript.apply(text, isFinal: isFinal)
-        print(String(format: "%5.2fs %@ %@", Date().timeIntervalSince(t0), isFinal ? "✓" : "~", transcript.text))
+        var line = String(format: "%5.2fs %@ %@", Date().timeIntervalSince(t0), isFinal ? "✓" : "~", transcript.text)
+        if let typed = WakePhrase.textAfterWake(in: transcript.text) { line += "   ⟶ Hey Jarvis would type: “\(typed)”" }
+        print(line)
     }
     Task {
         do {

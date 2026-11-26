@@ -8,6 +8,8 @@ Code's voice dictation, but in every app, with no subscription, account, API key
   rewritten in place until they're final.
 - **Hold to talk** (push-to-talk): hold **Right ⌥ Option**, speak, then release.
 - **Tap to toggle:** tap Right ⌥ once to start and tap again to stop.
+- **"Hey Jarvis" wake word:** say *"Hey Jarvis, …"* and whatever follows is typed. It stops
+  after 2 s of silence.
 - **Types into any app:** Terminal, Claude Code, VS Code, browsers, Slack, Notes and so on.
 - **Fully on-device:** Apple's `SpeechAnalyzer` + `DictationTranscriber` (macOS 26+), with
   automatic punctuation and no time limit.
@@ -47,7 +49,14 @@ from Apple). After that, Jarvis works with Wi-Fi off.
 | **Hold** Right ⌥ (> 0.3 s) | records while held; release stops and finalizes |
 | **Tap** Right ⌥ | starts recording (hands-free); tap again to stop |
 | Right ⌥ + another key | treated as a normal ⌥ shortcut; dictation is cancelled |
+| Say **"Hey Jarvis, …"** | starts dictation hands-free; it stops after 2 s of silence, or tap the hotkey |
 | Menu-bar mic → Start/Stop | same as tapping |
+
+**Menu-bar icon:** 🎤 idle · 〰️ listening for "Hey Jarvis" · 🔴 dictating.
+
+**About the wake word:** to hear "Hey Jarvis", the mic stays on while Jarvis runs, so macOS
+shows its orange mic dot. Audio is processed on-device and nothing is typed until the
+phrase is heard. Turn it off in Settings → *Say "Hey Jarvis" to start*.
 
 **Settings:** hotkey (Right ⌥ / Right ⌘ / Right ⌃ / fn), insert mode, language
 (`en_US`, `en_IN`, `en_GB`, …), sounds, overlay, launch at login.
@@ -75,6 +84,7 @@ Sources/
     TextDiff.swift         minimal backspace+type edit → live self-correction
     Transcript.swift       volatile vs final result assembly
     HotkeyGesture.swift    tap-to-toggle vs hold-to-talk state machine
+    WakePhrase.swift       "Hey Jarvis" detection + text after it
   Jarvis/                the app
     SpeechEngine.swift     SpeechAnalyzer + DictationTranscriber streaming
     AudioCapture.swift     AVAudioEngine mic tap → recognizer format
