@@ -137,6 +137,17 @@ enum WakePhraseTests {
         expect(WakePhrase.textAfterWake(in: "hey jarvis tell them I said hey Jarvis") == "Tell them I said hey Jarvis")
     }
 
+    static func countsAndPicksOccurrence() {
+        // A rejected "hey Jarvis" (someone else) followed by the owner's own.
+        let heard = "hey Jarvis what's up, hey Jarvis remind me to call mom"
+        expect(WakePhrase.count(in: heard) == 2)
+        expect(WakePhrase.count(in: "nothing here") == 0)
+        expect(WakePhrase.textAfterWake(in: heard, occurrence: 1) == "Remind me to call mom")
+        expect(WakePhrase.textAfterWake(in: heard, occurrence: 0) == "What's up, hey Jarvis remind me to call mom")
+        // The recognizer revised one away: fall back to the last one there is.
+        expect(WakePhrase.textAfterWake(in: "hey Jarvis note this", occurrence: 3) == "Note this")
+    }
+
     static func tailKeepsLastWords() {
         expect(WakePhrase.tail("so I said hey") == "said hey")
         expect(WakePhrase.contains(WakePhrase.tail("blah blah hey") + " Jarvis open notes"))
@@ -222,7 +233,7 @@ let suites: [(String, [() -> Void])] = [
     ("WakeTiming", [WakeTimingTests.perWord, WakeTimingTests.singleRun, WakeTimingTests.noName]),
     ("VoiceMatch", [VoiceMatchTests.cosineAndCentroid, VoiceMatchTests.trimsSilence]),
     ("StopPhrase", [StopPhraseTests.stripsTrailingStop, StopPhraseTests.realRecognizerOutput, StopPhraseTests.onlyAtTheEnd]),
-    ("WakePhrase", [WakePhraseTests.findsWakeAndRemainder, WakePhraseTests.ignoresNonWake, WakePhraseTests.usesFirstWakeOnly, WakePhraseTests.tailKeepsLastWords]),
+    ("WakePhrase", [WakePhraseTests.findsWakeAndRemainder, WakePhraseTests.ignoresNonWake, WakePhraseTests.usesFirstWakeOnly, WakePhraseTests.countsAndPicksOccurrence, WakePhraseTests.tailKeepsLastWords]),
     ("TextDiff", [TextDiffTests.correctsTailOnly, TextDiffTests.appendAndClear, TextDiffTests.countsGraphemesNotBytes, TextDiffTests.replayReproducesTarget]),
     ("Transcript", [TranscriptTests.volatileReplacesFinalAppends, TranscriptTests.noSpaceBeforePunctuation, TranscriptTests.trimsLeadingSpace]),
     ("HotkeyGesture", [HotkeyGestureTests.holdIsPushToTalk, HotkeyGestureTests.tapTogglesOnThenOff, HotkeyGestureTests.modifierUseCancels, HotkeyGestureTests.typingWhileLatchedDoesNotCancel, HotkeyGestureTests.resetWhileHeldWaitsForRelease]),

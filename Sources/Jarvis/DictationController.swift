@@ -40,8 +40,16 @@ final class DictationController: ObservableObject {
     private var armTask: Task<Void, Never>?
     /// Set when "Stop Jarvis" / "Thanks Jarvis" is heard: the final text to keep.
     private var stopPhraseOutput: String?
-    /// Someone else said "Hey Jarvis": ignore the rest of that segment.
-    private var ignoringSegment = false
+    /// Wake phrases in the current segment that failed the voice check. A later
+    /// "Hey Jarvis" in the same segment is still checked (saying it again works).
+    private var rejectedWakes = 0
+    /// The last rejection was judged on an interim result, whose word timing is only
+    /// estimated: check once more when the segment's final result (exact timing) arrives.
+    private var recheckOnFinal = false
+    /// Which "Hey Jarvis" in the transcript started dictation (0 = the first).
+    private var wakeOccurrence = 0
+    /// --debug-wake-save: also save the exactly-timed final result of an accepted wake.
+    private var debugSaveNextFinal = false
     /// Wake listening is paused (the mic is being used to record the owner's voice).
     private var wakePaused = false
 
@@ -123,12 +131,16 @@ final class DictationController: ObservableObject {
         state = .armed
         transcript = Transcript()
         cancelRequested = false
-        ignoringSegment = false
+        rejectedWakes = 0
+        recheckOnFinal = false
+        WakeDebug.log("ARMED: wake listening starting")
         armTask = Task {
             do {
                 try await engine.start(locale: settings.locale)
+                WakeDebug.log("wake listening engine running")
             } catch {
                 status = "Hey Jarvis: \(error.localizedDescription)"
+                WakeDebug.log("wake listening FAILED: \(error.localizedDescription)")
                 if state == .armed { state = .idle }
             }
             armTask = nil
@@ -144,58 +156,84 @@ final class DictationController: ObservableObject {
 
     /// Called while armed: look for the wake phrase in what's been heard.
     private func handleArmed(text: String, isFinal: Bool, words: [TimedWord]) {
-        if ignoringSegment {
-            // Someone else's "Hey Jarvis …": drop it all, start fresh next segment.
-            if isFinal { ignoringSegment = false; transcript = Transcript() }
-            return
-        }
+        WakeDebug.log("heard \(isFinal ? "✓ final" : "~ interim"): “…\(WakeDebug.lastWords(text))”  mic last 1s: \(WakeDebug.level(engine.recentAudio?.last(1) ?? []))")
         transcript.apply(text, isFinal: isFinal)
-        if WakePhrase.contains(transcript.text) {
-            guard isOwnersVoice(words: words) else {
-                ignoringSegment = !isFinal
-                transcript = Transcript()
-                return
-            }
-            // Switch the *same* running session into dictation. Words said right
-            // after "Hey Jarvis" ("Hey Jarvis, remind me to…") are already flowing in.
-            trigger = .voice
-            state = .listening
-            stopRequested = false
-            stopPhraseOutput = nil
-            injector.reset()
-            dictationStartedAt = Self.now
-            lastSpeechAt = Self.now
-            sound("Tink")
-            typeCurrent()
-        } else if isFinal {
-            // Throw away chatter, but keep the last words in case the phrase was
-            // split across segments ("… hey" | "Jarvis …").
-            let tail = WakePhrase.tail(transcript.text)
-            transcript = Transcript()
-            if !tail.isEmpty { transcript.apply(tail, isFinal: true) }
+        let wakes = WakePhrase.count(in: transcript.text)
+        if wakes > rejectedWakes {
+            // A "Hey Jarvis" not checked yet (the newest one).
+            WakeDebug.log("  WAKE PHRASE #\(wakes) heard  words: \(WakeDebug.words(words))")
+            if isOwnersVoice(words: words, isFinal: isFinal) { startVoiceDictation(occurrence: wakes - 1); return }
+            rejectedWakes = wakes
+            recheckOnFinal = !isFinal
+        } else if isFinal, recheckOnFinal, wakes > 0 {
+            // Rejected on an estimate: decide again now that every word is timed.
+            WakeDebug.log("  re-checking the rejected wake phrase with exact word timing  words: \(WakeDebug.words(words))")
+            recheckOnFinal = false
+            if isOwnersVoice(words: words, isFinal: true) { startVoiceDictation(occurrence: wakes - 1); return }
         }
+        guard isFinal else { return }
+        // Segment over. Throw away chatter (and rejected wake phrases), but keep the
+        // last words in case the phrase was split across segments ("… hey" | "Jarvis …").
+        WakeDebug.log(wakes == 0 ? "  no wake phrase in this segment" : "  segment ended, listening again")
+        let tail = wakes == 0 ? WakePhrase.tail(transcript.text) : ""
+        transcript = Transcript()
+        if !tail.isEmpty { transcript.apply(tail, isFinal: true) }
+        rejectedWakes = 0
+        recheckOnFinal = false
+    }
+
+    /// Switch the *same* running session into dictation. Words said right after
+    /// "Hey Jarvis" ("Hey Jarvis, remind me to…") are already flowing in.
+    private func startVoiceDictation(occurrence: Int) {
+        wakeOccurrence = occurrence
+        rejectedWakes = 0
+        recheckOnFinal = false
+        trigger = .voice
+        state = .listening
+        stopRequested = false
+        stopPhraseOutput = nil
+        injector.reset()
+        dictationStartedAt = Self.now
+        lastSpeechAt = Self.now
+        sound("Tink")
+        WakeDebug.log("  → DICTATION STARTED")
+        debugSaveNextFinal = WakeDebug.saveDir != nil
+        typeCurrent()
     }
 
     /// "Only my voice": compare the audio of "Hey Jarvis" with the enrolled voiceprint.
     /// Always true when the lock is off or no voice has been enrolled.
-    private func isOwnersVoice(words: [TimedWord]) -> Bool {
-        guard settings.voiceLock, let profile = voiceProfile else { return true }
+    private func isOwnersVoice(words: [TimedWord], isFinal: Bool) -> Bool {
+        guard settings.voiceLock, let profile = voiceProfile else {
+            WakeDebug.log("  voice check: off (voice lock \(settings.voiceLock ? "on, no voice set up" : "off"))")
+            return true
+        }
+        if WakeDebug.enabled, let ring = engine.recentAudio {
+            let range = WakePhrase.timeRange(in: words).map { String(format: "%.2f–%.2fs", $0.start, $0.end) } ?? "no timing, using last 1.8s"
+            let clip = VoiceGate.wakeClip(ring: ring, words: words)
+            WakeDebug.log(String(format: "  voice clip %@ → %.2fs of audio, ", range, Double(clip.count) / ring.sampleRate) + WakeDebug.level(clip))
+            WakeDebug.saveWake(ring: ring, words: words, isFinal: isFinal)
+        }
         let t0 = Date()
-        let verdict = VoiceGate.check(ring: engine.recentAudio, words: words, profile: profile,
-                                      threshold: settings.voiceStrictness.threshold)
+        let (verdict, embedding) = VoiceGate.checkAndEmbed(ring: engine.recentAudio, words: words, profile: profile,
+                                                           threshold: settings.voiceStrictness.threshold)
         let ms = Date().timeIntervalSince(t0) * 1000
         switch verdict {
         case .owner(let s):
             lastVoiceCheck = String(format: "Last “Hey Jarvis”: your voice ✓ (match %.2f)", s)
             NSLog("Jarvis: wake accepted, voice match %.3f (%.0f ms)", s, ms)
+            WakeDebug.log(String(format: "  voice check: YOUR VOICE, match %.2f (needs %.2f)", s, settings.voiceStrictness.threshold))
+            if s >= VoiceProfile.learnThreshold, let embedding { learnVoice(embedding) }
             return true
         case .stranger(let s):
             lastVoiceCheck = String(format: "Last “Hey Jarvis”: ignored, not your voice (match %.2f)", s)
             NSLog("Jarvis: wake ignored, voice match %.3f below %.2f (%.0f ms)", s, settings.voiceStrictness.threshold, ms)
+            WakeDebug.log(String(format: "  voice check: REJECTED as not your voice, match %.2f (needs %.2f)", s, settings.voiceStrictness.threshold))
             return false
         case .unchecked(let why):
             lastVoiceCheck = "Last “Hey Jarvis”: couldn't check voice (\(why)), allowed"
             NSLog("Jarvis: wake voice check skipped: \(why)")
+            WakeDebug.log("  voice check: skipped (\(why)), allowed")
             return true
         }
     }
@@ -221,6 +259,16 @@ final class DictationController: ObservableObject {
     func hideVoiceProfileForSnapshot() {
         voiceProfile = nil
         lastVoiceCheck = ""
+    }
+
+    /// Add a clearly-passing "Hey Jarvis" to the voiceprint, so it keeps up with how the
+    /// owner actually sounds day to day (see VoiceProfile.learned).
+    private func learnVoice(_ embedding: [Float]) {
+        guard var profile = voiceProfile else { return }
+        profile.learn(embedding)
+        try? profile.save()
+        voiceProfile = profile
+        WakeDebug.log("  learned from this one (\(profile.learned?.count ?? 0) real “Hey Jarvis” kept)")
     }
 
     func setVoiceProfile(_ profile: VoiceProfile?) {
@@ -362,6 +410,10 @@ final class DictationController: ObservableObject {
         case .armed:
             handleArmed(text: text, isFinal: isFinal, words: words)
         case .starting, .listening, .finishing:
+            if debugSaveNextFinal, isFinal, let ring = engine.recentAudio {
+                debugSaveNextFinal = false
+                WakeDebug.saveWake(ring: ring, words: words, isFinal: true)
+            }
             let before = output()
             transcript.apply(text, isFinal: isFinal)
             if output() != before { lastSpeechAt = Self.now }
@@ -386,7 +438,7 @@ final class DictationController: ObservableObject {
     private func rawOutput() -> String {
         switch trigger {
         case .hotkey: return transcript.text
-        case .voice: return WakePhrase.textAfterWake(in: transcript.text) ?? ""
+        case .voice: return WakePhrase.textAfterWake(in: transcript.text, occurrence: wakeOccurrence) ?? ""
         }
     }
 

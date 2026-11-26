@@ -174,6 +174,107 @@ if let i = CommandLine.arguments.firstIndex(of: "--voice-score"), i + 2 < Comman
     exit(0)
 }
 
+// Debug mode: `Jarvis --wake-eval <dir> [--strangers a.aiff,b.aiff]` re-scores the wake
+// clips saved by `--debug-wake --debug-wake-save <dir>` against the saved voiceprint, with
+// several clip lengths and scoring rules, so the voice check can be tuned on real audio.
+if let i = CommandLine.arguments.firstIndex(of: "--wake-eval"), i + 1 < CommandLine.arguments.count {
+    guard let embedder = SpeakerEmbedder.shared else { print("ERROR: voice model not loaded"); exit(1) }
+    guard let profile = VoiceProfile.load() else { print("ERROR: no voiceprint saved"); exit(1) }
+    let dir = URL(fileURLWithPath: CommandLine.arguments[i + 1], isDirectory: true)
+    let centroid = profile.centroid
+    /// centroid = the app's rule today; max = best single enrollment take; top2 = mean of the best two.
+    func scores(_ e: [Float]) -> (centroid: Float, max: Float, top2: Float) {
+        let each = profile.embeddings.map { VoiceMatch.cosine($0, e) }.sorted(by: >)
+        return (VoiceMatch.cosine(centroid, e), each.first ?? 0, each.prefix(2).reduce(0, +) / Float(min(2, each.count)))
+    }
+    func row(_ label: String, _ clip: [Float], _ sr: Double) {
+        guard let e = embedder.embed(clip, sampleRate: sr) else { print("  \(label): too short"); return }
+        let s = scores(e)
+        print(String(format: "  %-28@ %.2fs   centroid %.2f   max %.2f   top2 %.2f", label as NSString, Double(clip.count) / sr, s.centroid, s.max, s.top2))
+    }
+    print("voiceprint: \(profile.embeddings.count) takes")
+    let files = ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [])
+        .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    for json in files {
+        guard let data = try? Data(contentsOf: json),
+              let meta = try? JSONDecoder().decode(WakeDebug.SavedWake.self, from: data),
+              let raw = try? Data(contentsOf: json.deletingPathExtension().appendingPathExtension("f32")) else { continue }
+        let samples = raw.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        let ring = AudioRing(sampleRate: meta.sampleRate, startTime: meta.ringStart, samples: samples)
+        let words = meta.words.map { TimedWord(text: $0.text, start: $0.start, end: $0.end) }
+        let range = WakePhrase.timeRange(in: words).map { String(format: "%.2f–%.2f", $0.start, $0.end) } ?? "no timing"
+        print("\(json.deletingPathExtension().lastPathComponent)  (phrase at \(range)s)")
+        for w in [1.1, 1.6, 2.2] {
+            row(String(format: "phrase, window %.1fs", w), VoiceGate.wakeClip(ring: ring, words: words, window: w), meta.sampleRate)
+        }
+        if let r = WakePhrase.timeRange(in: words) {
+            let clip = VoiceMatch.trimSilence(ring.slice(from: r.start - 0.15, to: r.end + 0.8), sampleRate: meta.sampleRate)
+            row("phrase + 0.8s after", clip, meta.sampleRate)
+        }
+    }
+    // --xval: would a voiceprint that also learned from real "Hey Jarvis" clips score better?
+    // Each utterance is scored against the setup takes plus every *other* utterance.
+    var realEmbeddings: [(key: Int, e: [Float])] = []
+    let learn = CommandLine.arguments.contains("--learn")
+    if CommandLine.arguments.contains("--xval") || learn {
+        for json in files {
+            guard let data = try? Data(contentsOf: json),
+                  let meta = try? JSONDecoder().decode(WakeDebug.SavedWake.self, from: data),
+                  let raw = try? Data(contentsOf: json.deletingPathExtension().appendingPathExtension("f32")) else { continue }
+            let samples = raw.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            let ring = AudioRing(sampleRate: meta.sampleRate, startTime: meta.ringStart, samples: samples)
+            let words = meta.words.map { TimedWord(text: $0.text, start: $0.start, end: $0.end) }
+            guard let r = WakePhrase.timeRange(in: words),
+                  let e = embedder.embed(VoiceGate.wakeClip(ring: ring, words: words), sampleRate: meta.sampleRate) else { continue }
+            // Interim and final results of one utterance are (nearly) the same audio: keep one.
+            _ = r
+            if !realEmbeddings.contains(where: { VoiceMatch.cosine($0.e, e) > 0.9 }) { realEmbeddings.append((realEmbeddings.count, e)) }
+        }
+        print("\ncross-check: \(realEmbeddings.count) distinct real utterances")
+        var plain: [Float] = [], learned: [Float] = [], learnedMax: [Float] = []
+        for (k, e) in realEmbeddings {
+            let others = realEmbeddings.filter { $0.key != k }.map(\.e)
+            let p = VoiceProfile(embeddings: profile.embeddings + others)
+            plain.append(profile.score(e))
+            learned.append(p.score(e))
+            learnedMax.append(p.embeddings.map { VoiceMatch.cosine($0, e) }.max() ?? 0)
+        }
+        func summary(_ name: String, _ v: [Float]) {
+            let s = v.sorted()
+            print(String(format: "  %-34@ min %.2f  median %.2f  max %.2f   ≥0.50: %d/%d   ≥0.40: %d/%d", name as NSString,
+                         s.first ?? 0, s[s.count / 2], s.last ?? 0, s.filter { $0 >= 0.5 }.count, s.count, s.filter { $0 >= 0.4 }.count, s.count))
+        }
+        summary("setup takes only (today)", plain)
+        summary("setup + real clips, centroid", learned)
+        summary("setup + real clips, best single", learnedMax)
+        // --learn: add these real clips to the saved voiceprint (the owner's own test session).
+        if learn {
+            var updated = profile
+            for (_, e) in realEmbeddings { updated.learn(e) }
+            do { try updated.save(); print("learned \(updated.learned?.count ?? 0) real clips into the voiceprint") }
+            catch { print("ERROR saving voiceprint: \(error)") }
+        }
+    }
+    if let s = CommandLine.arguments.firstIndex(of: "--strangers"), s + 1 < CommandLine.arguments.count {
+        print("other voices (should stay low)")
+        if !realEmbeddings.isEmpty {
+            let p = VoiceProfile(embeddings: profile.embeddings + realEmbeddings.map(\.e))
+            for path in CommandLine.arguments[s + 1].split(separator: ",") {
+                guard let samples = try? AudioFileReader.samples(URL(fileURLWithPath: String(path))),
+                      let e = embedder.embed(VoiceMatch.trimSilence(samples, sampleRate: 16_000), sampleRate: 16_000) else { continue }
+                print(String(format: "  %-20@ vs learned voiceprint: centroid %.2f  best single %.2f",
+                             (String(path) as NSString).lastPathComponent as NSString, p.score(e),
+                             p.embeddings.map { VoiceMatch.cosine($0, e) }.max() ?? 0))
+            }
+        }
+        for path in CommandLine.arguments[s + 1].split(separator: ",") {
+            guard let samples = try? AudioFileReader.samples(URL(fileURLWithPath: String(path))) else { continue }
+            row((String(path) as NSString).lastPathComponent, VoiceMatch.trimSilence(samples, sampleRate: 16_000), 16_000)
+        }
+    }
+    exit(0)
+}
+
 // Debug mode: `Jarvis --transcribe-file speech.aiff [--enroll a.aiff,b.aiff]` streams a
 // recording through the same on-device engine and prints interim (~) and final (✓)
 // results as they arrive. With --enroll, the first "Hey Jarvis" is also checked

@@ -159,7 +159,7 @@ struct SettingsView: View {
             return "Anyone who says “Hey Jarvis” near this Mac can start dictation. Set up your voice so only you can."
         }
         guard settings.voiceLock else { return "Saved, but anyone can say “Hey Jarvis” while the switch below is off." }
-        return "Only you can start dictation with “Hey Jarvis”. The shortcut key always works."
+        return "Only you can start dictation with “Hey Jarvis”. Each time you use it, Jarvis tunes itself a little more to your voice. The shortcut key always works."
     }
 
     // MARK: Permissions

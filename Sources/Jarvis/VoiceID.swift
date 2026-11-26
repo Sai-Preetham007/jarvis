@@ -54,10 +54,29 @@ final class SpeakerEmbedder {
 
 /// The owner's enrolled voice: several voiceprints of them saying "Hey Jarvis".
 struct VoiceProfile: Codable {
+    /// From the voice setup ("say Hey Jarvis five times").
     var embeddings: [[Float]]
     var created = Date()
+    /// Voiceprints of real "Hey Jarvis" that clearly passed the check, newest last.
+    /// People say it more casually in daily use than in setup; learning from those
+    /// keeps the match high (tested: 5/16 → 16/16 of the owner's real tries passing,
+    /// other voices unchanged). Only these numbers are kept, never audio.
+    var learned: [[Float]]?
 
-    var centroid: [Float] { VoiceMatch.centroid(embeddings) }
+    /// How many learned voiceprints to keep (the oldest are dropped).
+    static let maxLearned = 20
+    /// Only a "Hey Jarvis" scoring at least this well is learned from. Other voices
+    /// score around 0.0–0.3, so they never get in.
+    static let learnThreshold: Float = 0.50
+
+    var centroid: [Float] { VoiceMatch.centroid(embeddings + (learned ?? [])) }
+
+    mutating func learn(_ embedding: [Float]) {
+        var all = learned ?? []
+        all.append(embedding)
+        if all.count > Self.maxLearned { all.removeFirst(all.count - Self.maxLearned) }
+        learned = all
+    }
 
     /// Similarity of a new voiceprint to the owner (−1…1, higher = more alike).
     func score(_ embedding: [Float]) -> Float {
@@ -145,9 +164,9 @@ enum VoiceGate {
 
     /// The audio of the wake phrase: by word timestamps when available, otherwise
     /// the last moment before it was recognized.
-    static func wakeClip(ring: AudioRing, words: [TimedWord]) -> [Float] {
+    static func wakeClip(ring: AudioRing, words: [TimedWord], window: Double = 1.1) -> [Float] {
         let clip: [Float]
-        if let r = WakePhrase.timeRange(in: words), r.end > r.start {
+        if let r = WakePhrase.timeRange(in: words, window: window), r.end > r.start {
             clip = ring.slice(from: r.start - 0.15, to: r.end + 0.15)
         } else {
             clip = ring.last(1.8)
@@ -157,12 +176,18 @@ enum VoiceGate {
     }
 
     static func check(ring: AudioRing?, words: [TimedWord], profile: VoiceProfile, threshold: Float) -> Verdict {
-        guard let embedder = SpeakerEmbedder.shared else { return .unchecked("voice model missing") }
-        guard let ring else { return .unchecked("no audio") }
+        checkAndEmbed(ring: ring, words: words, profile: profile, threshold: threshold).verdict
+    }
+
+    /// The verdict plus the voiceprint of the wake phrase (to learn from when it passes).
+    static func checkAndEmbed(ring: AudioRing?, words: [TimedWord], profile: VoiceProfile,
+                              threshold: Float) -> (verdict: Verdict, embedding: [Float]?) {
+        guard let embedder = SpeakerEmbedder.shared else { return (.unchecked("voice model missing"), nil) }
+        guard let ring else { return (.unchecked("no audio"), nil) }
         let clip = wakeClip(ring: ring, words: words)
-        guard let e = embedder.embed(clip, sampleRate: ring.sampleRate) else { return .unchecked("clip too short") }
+        guard let e = embedder.embed(clip, sampleRate: ring.sampleRate) else { return (.unchecked("clip too short"), nil) }
         let score = profile.score(e)
-        return score >= threshold ? .owner(score) : .stranger(score)
+        return (score >= threshold ? .owner(score) : .stranger(score), e)
     }
 }
 

@@ -14,11 +14,18 @@ public enum WakePhrase {
         pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
-    /// Text spoken after the *first* wake phrase, tidied up to start a sentence.
+    /// How many times the wake phrase appears ("hey Jarvis … hey Jarvis" → 2).
+    public static func count(in text: String) -> Int {
+        pattern.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text))
+    }
+
+    /// Text spoken after a wake phrase, tidied up to start a sentence. `occurrence`
+    /// picks which one (0 = the first); if the text now has fewer, the last is used.
     /// Returns nil if there is no wake phrase. Returns "" if nothing has been said
     /// after it yet.
-    public static func textAfterWake(in text: String) -> String? {
-        guard let m = pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+    public static func textAfterWake(in text: String, occurrence: Int = 0) -> String? {
+        let matches = pattern.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        guard let m = matches.indices.contains(occurrence) ? matches[occurrence] : matches.last,
               let r = Range(m.range, in: text) else { return nil }
         var rest = String(text[r.upperBound...])
         rest = String(rest.drop(while: { $0.isWhitespace || ",.!?:;-".contains($0) }))

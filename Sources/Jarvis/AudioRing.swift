@@ -17,6 +17,16 @@ final class AudioRing {
         buffer = [Float](repeating: 0, count: capacity)
     }
 
+    /// For re-scoring saved audio: a ring whose timeline starts at `startTime`.
+    convenience init(sampleRate: Double, seconds: Double = 10, startTime: Double, samples: [Float]) {
+        self.init(sampleRate: sampleRate, seconds: seconds)
+        written = Int((startTime * sampleRate).rounded())
+        for x in samples.suffix(capacity) {
+            buffer[written % capacity] = x
+            written += 1
+        }
+    }
+
     func append(_ pcm: AVAudioPCMBuffer) {
         let n = Int(pcm.frameLength)
         guard n > 0 else { return }
@@ -46,6 +56,15 @@ final class AudioRing {
         let a = max(oldest, min(written, Int(t0 * sampleRate)))
         let b = max(a, min(written, Int(t1 * sampleRate)))
         return (a..<b).map { buffer[$0 % capacity] }
+    }
+
+    /// Everything kept, and where it starts on the session timeline (seconds).
+    func snapshot() -> (start: Double, samples: [Float]) {
+        lock.lock()
+        let end = Double(written) / sampleRate
+        let kept = Double(min(written, capacity)) / sampleRate
+        lock.unlock()
+        return (end - kept, slice(from: end - kept, to: end))
     }
 
     /// The most recent `seconds` of audio.
