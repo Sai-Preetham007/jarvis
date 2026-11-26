@@ -8,8 +8,9 @@ Code's voice dictation, but in every app, with no subscription, account, API key
   rewritten in place until they're final.
 - **Hold to talk** (push-to-talk): hold **Right ⌥ Option**, speak, then release.
 - **Tap to toggle:** tap Right ⌥ once to start and tap again to stop.
-- **"Hey Jarvis" wake word:** say *"Hey Jarvis, …"* and whatever follows is typed. It stops
-  after 2 s of silence.
+- **"Hey Jarvis" wake word:** say *"Hey Jarvis, …"* and whatever follows is typed. Say
+  **"Stop Jarvis"** or **"Thanks Jarvis"** to finish (the phrase isn't typed), or just stop
+  talking. It ends after the silence time set in Settings (default 3 s).
 - **Types into any app:** Terminal, Claude Code, VS Code, browsers, Slack, Notes and so on.
 - **Fully on-device:** Apple's `SpeechAnalyzer` + `DictationTranscriber` (macOS 26+), with
   automatic punctuation and no time limit.
@@ -49,7 +50,9 @@ from Apple). After that, Jarvis works with Wi-Fi off.
 | **Hold** Right ⌥ (> 0.3 s) | records while held; release stops and finalizes |
 | **Tap** Right ⌥ | starts recording (hands-free); tap again to stop |
 | Right ⌥ + another key | treated as a normal ⌥ shortcut; dictation is cancelled |
-| Say **"Hey Jarvis, …"** | starts dictation hands-free; it stops after 2 s of silence, or tap the hotkey |
+| Say **"Hey Jarvis, …"** | starts dictation hands-free |
+| Say **"Stop Jarvis"** / **"Thanks Jarvis"** | ends dictation now; the phrase isn't typed (works in hotkey mode too) |
+| Stay quiet | voice-started dictation ends after the silence time (Settings: 2–12 s, default 3 s) |
 | Menu-bar mic → Start/Stop | same as tapping |
 
 **Menu-bar icon:** 🎤 idle · 〰️ listening for "Hey Jarvis" · 🔴 dictating.

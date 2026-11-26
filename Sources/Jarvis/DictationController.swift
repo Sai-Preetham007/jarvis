@@ -34,9 +34,11 @@ final class DictationController: ObservableObject {
     private var lastSpeechAt: TimeInterval = 0
     private var dictationStartedAt: TimeInterval = 0
     private var armTask: Task<Void, Never>?
+    /// Set when "Stop Jarvis" / "Thanks Jarvis" is heard: the final text to keep.
+    private var stopPhraseOutput: String?
 
-    /// Voice-started dictation ends after this much silence…
-    private let silenceToStop: TimeInterval = 2.0
+    /// Voice-started dictation ends after this much silence (Settings)…
+    private var silenceToStop: TimeInterval { settings.silenceSeconds }
     /// …or this long if nothing at all is said after "Hey Jarvis".
     private let nothingSaidTimeout: TimeInterval = 6.0
 
@@ -140,6 +142,7 @@ final class DictationController: ObservableObject {
             trigger = .voice
             state = .listening
             stopRequested = false
+            stopPhraseOutput = nil
             injector.reset()
             dictationStartedAt = Self.now
             lastSpeechAt = Self.now
@@ -221,6 +224,7 @@ final class DictationController: ObservableObject {
         state = .starting
         trigger = .hotkey
         stopRequested = false
+        stopPhraseOutput = nil
         cancelRequested = false
         transcript = Transcript()
         injector.reset()
@@ -289,6 +293,13 @@ final class DictationController: ObservableObject {
             let before = output()
             transcript.apply(text, isFinal: isFinal)
             if output() != before { lastSpeechAt = Self.now }
+            // "Stop Jarvis" / "Thanks Jarvis": freeze the text before it and stop now.
+            if stopPhraseOutput == nil, let kept = StopPhrase.textBeforeStop(in: rawOutput()) {
+                stopPhraseOutput = kept
+                typeCurrent()
+                stop()
+                return
+            }
             typeCurrent()
         case .idle:
             break
@@ -297,6 +308,10 @@ final class DictationController: ObservableObject {
 
     /// The text that should end up in the target app.
     private func output() -> String {
+        stopPhraseOutput ?? rawOutput()
+    }
+
+    private func rawOutput() -> String {
         switch trigger {
         case .hotkey: return transcript.text
         case .voice: return WakePhrase.textAfterWake(in: transcript.text) ?? ""

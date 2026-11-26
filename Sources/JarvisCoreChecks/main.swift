@@ -144,7 +144,34 @@ enum WakePhraseTests {
     }
 }
 
+enum StopPhraseTests {
+    static func stripsTrailingStop() {
+        expect(StopPhrase.textBeforeStop(in: "Buy milk tomorrow stop Jarvis") == "Buy milk tomorrow")
+        expect(StopPhrase.textBeforeStop(in: "Buy milk tomorrow. Thanks, Jarvis.") == "Buy milk tomorrow.")
+        expect(StopPhrase.textBeforeStop(in: "Send it thank you Jarvis") == "Send it")
+        expect(StopPhrase.textBeforeStop(in: "okay stop Jarvis") == "")
+        expect(StopPhrase.textBeforeStop(in: "Stop Jarvis") == "")
+    }
+
+    static func realRecognizerOutput() {
+        // Exact strings the on-device recognizer produced for spoken test audio.
+        func run(_ heard: String) -> String? {
+            WakePhrase.textAfterWake(in: heard).flatMap { StopPhrase.textBeforeStop(in: $0) }
+        }
+        expect(run("Hey Jarvis, remind me to call mom tonight. Stop Jarvis.") == "Remind me to call mom tonight.")
+        expect(run("Hey Jarvis book the meeting room for Friday thanks, Jarvis") == "Book the meeting room for Friday")
+    }
+
+    static func onlyAtTheEnd() {
+        // Mid-sentence mentions keep going: only a phrase at the very end stops.
+        expect(StopPhrase.textBeforeStop(in: "tell him to stop Jarvis from crashing") == nil)
+        expect(StopPhrase.textBeforeStop(in: "Buy milk tomorrow") == nil)
+        expect(StopPhrase.textBeforeStop(in: "the bus stop Jarvisville") == nil)
+    }
+}
+
 let suites: [(String, [() -> Void])] = [
+    ("StopPhrase", [StopPhraseTests.stripsTrailingStop, StopPhraseTests.realRecognizerOutput, StopPhraseTests.onlyAtTheEnd]),
     ("WakePhrase", [WakePhraseTests.findsWakeAndRemainder, WakePhraseTests.ignoresNonWake, WakePhraseTests.usesFirstWakeOnly, WakePhraseTests.tailKeepsLastWords]),
     ("TextDiff", [TextDiffTests.correctsTailOnly, TextDiffTests.appendAndClear, TextDiffTests.countsGraphemesNotBytes, TextDiffTests.replayReproducesTarget]),
     ("Transcript", [TranscriptTests.volatileReplacesFinalAppends, TranscriptTests.noSpaceBeforePunctuation, TranscriptTests.trimsLeadingSpace]),
