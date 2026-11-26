@@ -216,6 +216,13 @@ final class DictationController: ObservableObject {
         rearmIfNeeded()
     }
 
+    /// Snapshots only (`--snapshot <dir> --fresh`): show the app the way a new user sees it,
+    /// with no voice set up. Only the in-memory copy is cleared; the saved voiceprint stays on disk.
+    func hideVoiceProfileForSnapshot() {
+        voiceProfile = nil
+        lastVoiceCheck = ""
+    }
+
     func setVoiceProfile(_ profile: VoiceProfile?) {
         if let profile { try? profile.save() } else { VoiceProfile.delete() }
         voiceProfile = profile

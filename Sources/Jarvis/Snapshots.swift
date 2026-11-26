@@ -3,6 +3,7 @@ import SwiftUI
 
 /// `Jarvis --snapshot <dir>` renders every welcome page, Settings tab and the
 /// overlay to PNGs, for design review and store/website screenshots.
+/// Add `--fresh` to render them as a new user sees them (no voice set up yet).
 @MainActor
 enum Snapshots {
     static func run(into dir: URL, settings: AppSettings, controller: DictationController) {

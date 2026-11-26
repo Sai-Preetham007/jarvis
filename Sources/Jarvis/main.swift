@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
+            if CommandLine.arguments.contains("--fresh") { controller.hideVoiceProfileForSnapshot() }
             Snapshots.run(into: URL(fileURLWithPath: CommandLine.arguments[i + 1]), settings: settings, controller: controller)
             exit(0)
         }
