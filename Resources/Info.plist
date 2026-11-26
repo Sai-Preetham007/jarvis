@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.jarvis.dictation</string>
 	<key>CFBundleName</key>
@@ -23,7 +25,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Jarvis listens to your voice while you hold or toggle the dictation hotkey, and turns it into text on this Mac.</string>
+	<string>Jarvis listens when you dictate (shortcut key or “Hey Jarvis”) and turns your speech into text on this Mac. Audio never leaves your Mac.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Jarvis uses Apple's on-device speech recognition to transcribe your dictation. Audio never leaves this Mac.</string>
 </dict>

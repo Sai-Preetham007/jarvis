@@ -31,6 +31,8 @@ final class AppSettings: ObservableObject {
     /// Only the enrolled owner's voice can start dictation with "Hey Jarvis".
     @Published var voiceLock: Bool { didSet { d.set(voiceLock, forKey: "voiceLock") } }
     @Published var voiceStrictness: VoiceStrictness { didSet { d.set(voiceStrictness.rawValue, forKey: "voiceStrictness") } }
+    /// The first-launch welcome guide has been completed (or closed).
+    @Published var onboardingDone: Bool { didSet { d.set(onboardingDone, forKey: "onboardingDone") } }
     @Published var launchAtLogin: Bool {
         didSet {
             do {
@@ -45,13 +47,15 @@ final class AppSettings: ObservableObject {
     init() {
         hotkey = HotkeyChoice(rawValue: d.string(forKey: "hotkey") ?? "") ?? .rightOption
         insertMode = InsertMode(rawValue: d.string(forKey: "insertMode") ?? "") ?? .live
-        localeID = d.string(forKey: "localeID") ?? Locale.current.identifier
+        // "en_US@rg=inzzzz" → "en_US": the region override isn't a language.
+        localeID = String((d.string(forKey: "localeID") ?? Locale.current.identifier).split(separator: "@").first ?? "en_US")
         playSounds = d.object(forKey: "playSounds") as? Bool ?? true
         showOverlay = d.object(forKey: "showOverlay") as? Bool ?? true
         wakeWord = d.object(forKey: "wakeWord") as? Bool ?? true
         silenceSeconds = d.object(forKey: "silenceSeconds") as? Double ?? 3
         voiceLock = d.object(forKey: "voiceLock") as? Bool ?? true
         voiceStrictness = VoiceStrictness(rawValue: d.string(forKey: "voiceStrictness") ?? "") ?? .balanced
+        onboardingDone = d.bool(forKey: "onboardingDone")
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 

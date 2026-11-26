@@ -10,10 +10,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var overlay: OverlayPanel!
     private var settingsWindow: NSWindow?
+    private var welcomeWindow: OnboardingWindow?
     private var toggleItem: NSMenuItem!
     private var bag = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
+            Snapshots.run(into: URL(fileURLWithPath: CommandLine.arguments[i + 1]), settings: settings, controller: controller)
+            exit(0)
+        }
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         overlay = OverlayPanel(controller: controller)
         buildMenu()
@@ -25,16 +30,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .store(in: &bag)
 
         NotificationCenter.default.addObserver(forName: .jarvisNeedsPermissions, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.openSettings() }
+            Task { @MainActor in
+                guard let self else { return }
+                if self.welcomeWindow?.isVisible == true { return }
+                self.openSettings(tab: .permissions)
+            }
+        }
+        NotificationCenter.default.addObserver(forName: .jarvisShowWelcome, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.showWelcome() }
         }
 
-        if Permissions.allGranted {
+        if !settings.onboardingDone {
+            // First launch for this Mac user: the welcome guide explains Jarvis, asks for
+            // permissions and records *their* voice. Nothing is preset for anyone.
+            controller.warmUp()
+            showWelcome()
+        } else if Permissions.allGranted {
             controller.warmUp()
         } else {
             Task {
                 await Permissions.requestAll()
                 controller.restartHotkeyMonitor()
-                openSettings()
+                openSettings(tab: .permissions)
                 controller.warmUp()
             }
         }
@@ -50,9 +67,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         toggleItem.target = self
         menu.addItem(toggleItem)
         menu.addItem(.separator())
-        let s = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        let s = NSMenuItem(title: "Settings…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
         s.target = self
         menu.addItem(s)
+        let w = NSMenuItem(title: "Welcome Guide…", action: #selector(showWelcome), keyEquivalent: "")
+        w.target = self
+        menu.addItem(w)
+        let a = NSMenuItem(title: "About Jarvis", action: #selector(openAbout), keyEquivalent: "")
+        a.target = self
+        menu.addItem(a)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Jarvis", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         statusItem.menu = menu
@@ -89,18 +112,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggle() { controller.toggleFromMenu() }
 
-    @objc func openSettings() {
-        if settingsWindow == nil {
-            let w = NSWindow(contentViewController: NSHostingController(
-                rootView: SettingsView(settings: settings, controller: controller)))
+    @objc private func openSettingsFromMenu() { openSettings(tab: .general) }
+    @objc private func openAbout() { openSettings(tab: .about) }
+
+    func openSettings(tab: SettingsView.Tab) {
+        // Rebuilt each time so it opens on the requested tab.
+        let host = NSHostingController(rootView: SettingsView(settings: settings, controller: controller, tab: tab))
+        if let w = settingsWindow {
+            w.contentViewController = host
+        } else {
+            let w = NSWindow(contentViewController: host)
             w.title = "Jarvis Settings"
             w.styleMask = [.titled, .closable]
             w.isReleasedWhenClosed = false
+            w.center()
             settingsWindow = w
         }
         NSApp.activate(ignoringOtherApps: true)
-        settingsWindow?.center()
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc func showWelcome() {
+        if welcomeWindow == nil {
+            let w = OnboardingWindow(settings: settings, controller: controller) { [weak self] in
+                self?.welcomeWindow?.close()
+            }
+            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    // Closing the guide early counts as done: it's always in the menu.
+                    self?.settings.onboardingDone = true
+                    self?.welcomeWindow = nil
+                }
+            }
+            w.center()
+            welcomeWindow = w
+        }
+        settingsWindow?.close()
+        NSApp.activate(ignoringOtherApps: true)
+        welcomeWindow?.makeKeyAndOrderFront(nil)
     }
 }
 

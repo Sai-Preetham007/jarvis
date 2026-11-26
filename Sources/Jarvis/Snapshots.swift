@@ -1,0 +1,36 @@
+import AppKit
+import SwiftUI
+
+/// `Jarvis --snapshot <dir>` renders every welcome page, Settings tab and the
+/// overlay to PNGs, for design review and store/website screenshots.
+@MainActor
+enum Snapshots {
+    static func run(into dir: URL, settings: AppSettings, controller: DictationController) {
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        for page in OnboardingView.Page.allCases {
+            let w = OnboardingWindow(settings: settings, controller: controller, page: page) {}
+            capture(w, dir.appendingPathComponent("welcome-\(page.rawValue + 1)-\(page).png"))
+        }
+        for tab in SettingsView.Tab.allCases {
+            let w = NSWindow(contentViewController: NSHostingController(
+                rootView: SettingsView(settings: settings, controller: controller, tab: tab)))
+            w.title = "Jarvis Settings"
+            w.styleMask = [.titled, .closable]
+            capture(w, dir.appendingPathComponent("settings-\(tab).png"))
+        }
+        let overlay = OverlayPanel(controller: controller)
+        capture(overlay, dir.appendingPathComponent("overlay.png"))
+        print("Wrote snapshots to \(dir.path)")
+    }
+
+    private static func capture(_ window: NSWindow, _ url: URL) {
+        window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000)) // off-screen
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+        guard let view = window.contentView?.superview ?? window.contentView,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        window.orderOut(nil)
+    }
+}

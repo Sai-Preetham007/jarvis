@@ -46,6 +46,23 @@ On first launch, grant three permissions (Jarvis → **Settings…** shows their
 The first time, macOS downloads the on-device speech model for your language once (free,
 from Apple). After that, Jarvis works with Wi-Fi off.
 
+## First launch
+
+Each person who installs Jarvis gets a short **welcome guide**. Nothing is preset for
+anyone:
+
+1. **Meet Jarvis:** what it does.
+2. **Permissions:** Microphone, Speech Recognition and Accessibility, each with an Allow button
+   and live status.
+3. **Teach Jarvis your voice:** say "Hey Jarvis" five times. This saves *their* voiceprint
+   for *their* macOS account. It can be skipped, and then anyone can use the wake word.
+4. **Try it now:** a text box to dictate into, plus a shortcut-key picker.
+5. **All set:** open at login, and listen for "Hey Jarvis".
+
+Reopen it any time from the menu (**Welcome Guide…**) or Settings → About. The voiceprint lives
+in each user's `~/Library/Application Support/Jarvis/`, so two people on one Mac each have
+their own.
+
 ## Use
 
 | Action | What happens |
@@ -85,11 +102,13 @@ the keyboard.
 ## Develop
 
 ```sh
-make test     # unit checks for diffing / transcript / hotkey logic
+make test     # unit checks for diffing / transcript / hotkey / voice logic
+make icon     # re-draw Resources/AppIcon.icns (+ AppIcon.png for the web) from scripts/make-icon.swift
 make run      # build + launch from ./build
 build/Jarvis.app/Contents/MacOS/Jarvis --transcribe-file speech.aiff   # test streaming without a mic
 build/Jarvis.app/Contents/MacOS/Jarvis --transcribe-file wake.aiff --enroll me1.aiff,me2.aiff   # + voice check
 build/Jarvis.app/Contents/MacOS/Jarvis --voice-score me1.aiff,me2.aiff other.aiff …            # raw match scores
+build/Jarvis.app/Contents/MacOS/Jarvis --snapshot shots/   # PNG of every welcome page, Settings tab and the overlay
 ```
 
 Make a test file with `say -o speech.aiff "hello jarvis, this is a test"`. The debug mode
@@ -114,6 +133,9 @@ Sources/
     AudioRing.swift        last 10 s of recognizer audio, by timestamp
     VoiceID.swift          speaker embeddings, voiceprint storage, the voice gate
     VoiceEnrollment.swift  record / test / remove your voice
+    Onboarding.swift       first-launch welcome guide
+    Brand.swift            product copy, colors, buttons, cards
+    Snapshots.swift        --snapshot screenshots
     OverlayPanel.swift, SettingsView.swift, Settings.swift, Permissions.swift, main.swift
   JarvisCoreChecks/      `make test` runner
 ```

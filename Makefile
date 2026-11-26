@@ -7,7 +7,7 @@ SIGN_ID    := $(shell security find-certificate -c "$(CERT_NAME)" >/dev/null 2>&
 
 VOICE_MODEL := vendor/models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx
 
-.PHONY: build app test run install uninstall cert clean voiceid
+.PHONY: build app test run install uninstall cert clean voiceid icon
 
 build: app
 
@@ -22,10 +22,15 @@ app: voiceid
 	cp .build/release/Jarvis $(APP)/Contents/MacOS/Jarvis
 	cp Resources/Info.plist $(APP)/Contents/Info.plist
 	cp $(VOICE_MODEL) $(APP)/Contents/Resources/voiceid.onnx
+	cp Resources/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
 	cp vendor/sherpa/lib/libsherpa-onnx-c-api.dylib vendor/sherpa/lib/libonnxruntime.dylib $(APP)/Contents/Frameworks/
 	codesign --force --sign "$(SIGN_ID)" $(APP)/Contents/Frameworks/*.dylib
 	codesign --force --sign "$(SIGN_ID)" --identifier $(BUNDLE_ID) $(APP)
 	@echo "Built $(APP) (signed with: $(SIGN_ID))"
+
+# Re-draw the app icon (Resources/AppIcon.icns + AppIcon.png) from scripts/make-icon.swift.
+icon:
+	swift scripts/make-icon.swift Resources/AppIcon.icns
 
 test:
 	swift run JarvisCoreChecks

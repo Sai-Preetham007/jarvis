@@ -6,7 +6,7 @@ import SwiftUI
 final class OverlayPanel: NSPanel {
     init(controller: DictationController) {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 64),
+            contentRect: NSRect(x: 0, y: 0, width: 540, height: 70),
             styleMask: [.nonactivatingPanel, .borderless],
             backing: .buffered,
             defer: true
@@ -37,21 +37,30 @@ private struct OverlayView: View {
     @ObservedObject var controller: DictationController
 
     var body: some View {
-        HStack(spacing: 12) {
-            LevelBars(level: controller.level, active: controller.state == .listening)
-                .frame(width: 34, height: 22)
+        HStack(spacing: 14) {
+            ZStack {
+                Circle().fill(Brand.accent.opacity(0.18))
+                LevelBars(level: controller.level, active: controller.state == .listening)
+                    .frame(width: 26, height: 20)
+            }
+            .frame(width: 38, height: 38)
             Text(caption)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.white)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(controller.transcript.text.isEmpty ? .white.opacity(0.6) : .white)
                 .lineLimit(1)
                 .truncationMode(.head)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            Text(hint)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.45))
         }
-        .padding(.horizontal, 16)
-        .frame(width: 460, height: 48)
-        .background(Capsule().fill(Color.black.opacity(0.82)))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
-        .padding(8)
+        .padding(.leading, 6)
+        .padding(.trailing, 18)
+        .frame(width: 520, height: 50)
+        .background(Capsule().fill(Brand.night.opacity(0.92)))
+        .overlay(Capsule().strokeBorder(Brand.accent.opacity(0.55), lineWidth: 1))
+        .shadow(color: Brand.cyan.opacity(0.25), radius: 14)
+        .padding(10)
     }
 
     private var caption: String {
@@ -60,8 +69,12 @@ private struct OverlayView: View {
         switch controller.state {
         case .starting: return "Starting…"
         case .finishing: return "Finishing…"
-        default: return "Listening…"
+        default: return "Listening… start talking"
         }
+    }
+
+    private var hint: String {
+        controller.state == .finishing ? "" : "“Thanks Jarvis” to finish"
     }
 }
 
@@ -71,11 +84,12 @@ private struct LevelBars: View {
     private let weights: [Float] = [0.55, 0.85, 1.0, 0.75, 0.5]
 
     var body: some View {
-        HStack(alignment: .center, spacing: 3) {
+        HStack(alignment: .center, spacing: 2.5) {
             ForEach(weights.indices, id: \.self) { i in
                 Capsule()
-                    .fill(active ? Color.red : Color.gray)
-                    .frame(width: 4, height: max(4, CGFloat(level * weights[i]) * 22))
+                    .fill(active ? AnyShapeStyle(LinearGradient(colors: [Brand.cyan, Brand.violet], startPoint: .top, endPoint: .bottom))
+                                 : AnyShapeStyle(Color.gray))
+                    .frame(width: 3.5, height: max(4, CGFloat(level * weights[i]) * 20))
             }
         }
         .animation(.easeOut(duration: 0.08), value: level)

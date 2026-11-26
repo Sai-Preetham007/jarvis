@@ -17,6 +17,12 @@ final class VoiceEnrollment: ObservableObject {
     @Published private(set) var phase: Phase = .idle
     /// Instruction or result line shown under the buttons.
     @Published private(set) var message = ""
+    /// Microphone loudness 0…1 while recording, for the animated mic.
+    @Published private(set) var level: Float = 0
+    /// Takes recorded so far in the current setup (0…takes).
+    @Published private(set) var completedTakes = 0
+    /// True right after a successful setup.
+    @Published private(set) var justSaved = false
 
     private let controller: DictationController
     private let recorder = ClipRecorder()
@@ -33,9 +39,11 @@ final class VoiceEnrollment: ObservableObject {
             message = "The voice-ID model is missing from the app. Rebuild with `make install`."
             return
         }
+        justSaved = false
+        completedTakes = 0
         Task {
             await controller.pauseWakeListening()
-            defer { controller.resumeWakeListening(); phase = .idle }
+            defer { controller.resumeWakeListening(); phase = .idle; level = 0 }
             var prints: [[Float]] = []
             var misses = 0
             while prints.count < Self.takes {
@@ -55,6 +63,7 @@ final class VoiceEnrollment: ObservableObject {
                 }
                 guard let e = embedder.embed(speech, sampleRate: 16_000) else { continue }
                 prints.append(e)
+                completedTakes = prints.count
                 if prints.count < Self.takes {
                     message = "Got it."
                     try? await Task.sleep(for: .seconds(0.6))
@@ -62,6 +71,7 @@ final class VoiceEnrollment: ObservableObject {
             }
             let profile = VoiceProfile(embeddings: prints)
             controller.setVoiceProfile(profile)
+            justSaved = true
             let weakest = prints.map { profile.score($0) }.min() ?? 0
             message = weakest < 0.5
                 ? "Saved. Some takes sounded different from the others; if Jarvis ignores you, record again in your usual voice."
@@ -74,7 +84,7 @@ final class VoiceEnrollment: ObservableObject {
         guard let profile = controller.voiceProfile, let embedder = SpeakerEmbedder.shared else { return }
         Task {
             await controller.pauseWakeListening()
-            defer { controller.resumeWakeListening(); phase = .idle }
+            defer { controller.resumeWakeListening(); phase = .idle; level = 0 }
             phase = .testing
             message = "Say “Hey Jarvis” now…"
             guard let clip = await record() else { return }
@@ -93,12 +103,16 @@ final class VoiceEnrollment: ObservableObject {
 
     func remove() {
         controller.setVoiceProfile(nil)
+        justSaved = false
+        completedTakes = 0
         message = "Voice removed. Anyone saying “Hey Jarvis” can start dictation."
     }
 
     private func record() async -> [Float]? {
         do {
-            return try await recorder.record(seconds: Self.clipSeconds)
+            return try await recorder.record(seconds: Self.clipSeconds) { [weak self] l in
+                Task { @MainActor in if self?.isBusy == true { self?.level = l } }
+            }
         } catch {
             message = "Microphone error: \(error.localizedDescription)"
             return nil

@@ -92,8 +92,9 @@ final class ClipRecorder {
     static let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
     private let capture = AudioCapture()
 
-    func record(seconds: Double) async throws -> [Float] {
+    func record(seconds: Double, onLevel: ((Float) -> Void)? = nil) async throws -> [Float] {
         let collected = SampleBox()
+        capture.onLevel = onLevel
         try capture.start(targetFormat: Self.format) { buf in
             guard let p = buf.floatChannelData?[0] else { return }
             collected.append(UnsafeBufferPointer(start: p, count: Int(buf.frameLength)))
