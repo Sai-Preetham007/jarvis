@@ -7,7 +7,7 @@ SIGN_ID    := $(shell security find-certificate -c "$(CERT_NAME)" >/dev/null 2>&
 
 VOICE_MODEL := vendor/models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx
 
-.PHONY: build app test run install uninstall cert clean voiceid icon
+.PHONY: build app test run install uninstall cert clean voiceid icon dmg
 
 build: app
 
@@ -31,6 +31,16 @@ app: voiceid
 # Re-draw the app icon (Resources/AppIcon.icns + AppIcon.png) from scripts/make-icon.swift.
 icon:
 	swift scripts/make-icon.swift Resources/AppIcon.icns
+
+# Release installer: build/Jarvis.dmg (app + Applications shortcut + install notes).
+dmg: app
+	rm -rf build/dmg build/Jarvis.dmg
+	mkdir -p build/dmg
+	cp -R $(APP) build/dmg/
+	ln -s /Applications build/dmg/Applications
+	cp "Resources/dmg/How to open Jarvis.txt" build/dmg/
+	hdiutil create -volname Jarvis -srcfolder build/dmg -ov -format UDZO build/Jarvis.dmg
+	@shasum -a 256 build/Jarvis.dmg
 
 test:
 	swift run JarvisCoreChecks

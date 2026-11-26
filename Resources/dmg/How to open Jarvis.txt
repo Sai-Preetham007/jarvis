@@ -1,0 +1,17 @@
+HOW TO INSTALL JARVIS
+
+1. Drag Jarvis into the Applications folder (in this window).
+2. Open Jarvis from Applications.
+
+THE FIRST TIME, macOS may say "Jarvis can't be opened" or "Apple could not verify Jarvis".
+Jarvis is free and isn't registered with Apple yet, so macOS asks you to confirm once:
+
+  a. Click "Done" (or "OK") on the warning.
+  b. Open System Settings > Privacy & Security.
+  c. Scroll down to the message about Jarvis and click "Open Anyway".
+  d. Confirm with your password or Touch ID, then click "Open".
+
+You only do this once. After that, Jarvis opens normally and its welcome guide walks you
+through setup: permissions, teaching it your voice, and a quick test.
+
+Requirements: a Mac with Apple silicon (M1 or later) running macOS 26 or later.
