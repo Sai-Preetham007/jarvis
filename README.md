@@ -1,8 +1,25 @@
+<p align="center"><img src="Resources/AppIcon.png" width="128" alt="Jarvis app icon"></p>
+
 # Jarvis
 
 **Free, offline, streaming voice dictation for macOS.** Hold a key, talk, and the words appear
 *while you're speaking*, correcting themselves as you go. It works the same way as Claude
 Code's voice dictation, but in every app, with no subscription, account, API key or internet.
+
+## Download
+
+**[⬇ Download Jarvis for Mac (free)](https://github.com/Sai-Preetham007/jarvis/releases/latest/download/Jarvis.dmg)**
+· Version 1.0 · 40 MB · [Release notes](https://github.com/Sai-Preetham007/jarvis/releases/latest)
+
+Requires a Mac with Apple silicon (M1 or later) and macOS 26 or later.
+
+1. Open **Jarvis.dmg** and drag **Jarvis** into **Applications**.
+2. Open Jarvis. **The first time**, macOS may say *"Apple could not verify Jarvis"*. Jarvis
+   isn't registered with Apple yet, so confirm once: click **Done**, open **System Settings →
+   Privacy & Security**, scroll down, click **Open Anyway** and confirm.
+3. The welcome guide walks you through permissions, teaching Jarvis your voice, and a quick test.
+
+## Features
 
 - **Streaming (real-time) transcription.** Interim results show up as you talk and are
   rewritten in place until they're final.
@@ -11,7 +28,7 @@ Code's voice dictation, but in every app, with no subscription, account, API key
 - **"Hey Jarvis" wake word:** say *"Hey Jarvis, …"* and whatever follows is typed. Say
   **"Stop Jarvis"** or **"Thanks Jarvis"** to finish (the phrase isn't typed), or just stop
   talking. It ends after the silence time set in Settings (default 3 s).
-- **Only your voice:** record yourself saying "Hey Jarvis" five times in Settings, and the
+- **Only your voice:** record yourself saying "Hey Jarvis" five times during setup, and the
   wake word ignores everyone else. This is on-device speaker verification.
 - **Types into any app:** Terminal, Claude Code, VS Code, browsers, Slack, Notes and so on.
 - **Fully on-device:** Apple's `SpeechAnalyzer` + `DictationTranscriber` (macOS 26+), with
@@ -22,17 +39,18 @@ Code's voice dictation, but in every app, with no subscription, account, API key
   Command Line Tools. The one add-on is the voice-ID engine: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
   and a 28 MB CAM++ speaker model, both Apache-2.0. `make` downloads them once into `vendor/`.
 
-## Requirements
+## Build from source
 
-- macOS 26 (Tahoe) or later, Apple silicon recommended
+Requirements:
+
+- macOS 26 (Tahoe) or later on Apple silicon
 - Xcode Command Line Tools (`xcode-select --install`). The full Xcode app isn't needed.
-
-## Install
 
 ```sh
 git clone <this repo> jarvis && cd jarvis
 make cert      # one time: local code-signing cert so macOS remembers permissions
 make install   # builds, copies to /Applications, launches
+make dmg       # optional: build/Jarvis.dmg installer, as published in Releases
 ```
 
 On first launch, grant three permissions (Jarvis → **Settings…** shows their status):
