@@ -57,7 +57,7 @@ def main():
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="{desc}">
-<meta name="theme-color" content="#070B1F">
+<meta name="theme-color" content="#0E0D24">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Jarvis for Mac: Talk. It types.">
 <meta property="og:description" content="{desc}">
