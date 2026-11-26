@@ -5,16 +5,25 @@ CERT_NAME  := Jarvis Local Signing
 # rebuilds); otherwise fall back to ad-hoc signing.
 SIGN_ID    := $(shell security find-certificate -c "$(CERT_NAME)" >/dev/null 2>&1 && echo "$(CERT_NAME)" || echo "-")
 
-.PHONY: build app test run install uninstall cert clean
+VOICE_MODEL := vendor/models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx
+
+.PHONY: build app test run install uninstall cert clean voiceid
 
 build: app
 
-app:
+# One-time download of the on-device voice-ID library + model ("only my voice").
+voiceid:
+	@test -f $(VOICE_MODEL) -a -f vendor/sherpa/lib/libsherpa-onnx-c-api.dylib || ./scripts/fetch-voiceid.sh
+
+app: voiceid
 	swift build -c release --product Jarvis
 	rm -rf $(APP)
-	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
+	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources $(APP)/Contents/Frameworks
 	cp .build/release/Jarvis $(APP)/Contents/MacOS/Jarvis
 	cp Resources/Info.plist $(APP)/Contents/Info.plist
+	cp $(VOICE_MODEL) $(APP)/Contents/Resources/voiceid.onnx
+	cp vendor/sherpa/lib/libsherpa-onnx-c-api.dylib vendor/sherpa/lib/libonnxruntime.dylib $(APP)/Contents/Frameworks/
+	codesign --force --sign "$(SIGN_ID)" $(APP)/Contents/Frameworks/*.dylib
 	codesign --force --sign "$(SIGN_ID)" --identifier $(BUNDLE_ID) $(APP)
 	@echo "Built $(APP) (signed with: $(SIGN_ID))"
 

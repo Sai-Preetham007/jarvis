@@ -1,4 +1,6 @@
 import AVFoundation
+import CoreMedia
+import JarvisCore
 import Speech
 
 /// Streaming, on-device speech-to-text using Apple's SpeechAnalyzer + DictationTranscriber.
@@ -7,8 +9,8 @@ import Speech
 /// immediately and are later replaced by final results. Everything runs locally,
 /// with no account, subscription or network needed after the one-time model download.
 final class SpeechEngine {
-    /// (text, isFinal). Delivered on the main actor.
-    var onResult: ((String, Bool) -> Void)?
+    /// (text, isFinal, words with their audio timestamps). Delivered on the main actor.
+    var onResult: ((String, Bool, [TimedWord]) -> Void)?
     var onLevel: ((Float) -> Void)?
 
     private let audio = AudioCapture()
@@ -16,6 +18,10 @@ final class SpeechEngine {
     private var input: AsyncStream<AnalyzerInput>.Continuation?
     private var resultsTask: Task<Void, Never>?
     private var readyLocales = Set<String>()
+    /// The last 10 s of exactly what the recognizer heard this session, on its own
+    /// timeline, so the "Hey Jarvis" audio can be cut out and checked against the
+    /// owner's voice.
+    private(set) var recentAudio: AudioRing?
 
     private func makeTranscriber(_ locale: Locale) -> DictationTranscriber {
         DictationTranscriber(
@@ -23,7 +29,7 @@ final class SpeechEngine {
             contentHints: [],
             transcriptionOptions: [.punctuation],
             reportingOptions: [.volatileResults, .frequentFinalization],
-            attributeOptions: []
+            attributeOptions: [.audioTimeRange]
         )
     }
 
@@ -59,6 +65,14 @@ final class SpeechEngine {
 
         let (stream, continuation) = AsyncStream.makeStream(of: AnalyzerInput.self, bufferingPolicy: .unbounded)
         input = continuation
+        // The analyzer treats the input as one continuous recording starting at 0 s,
+        // and so does the ring: sample n of the ring is at n / sampleRate seconds.
+        let ring = AudioRing(sampleRate: format.sampleRate)
+        recentAudio = ring
+        let feed: (AVAudioPCMBuffer) -> Void = { buffer in
+            ring.append(buffer)
+            continuation.yield(AnalyzerInput(buffer: buffer))
+        }
 
         // Start the audio first. It's buffered in the stream while the model
         // loads, so the first words aren't lost.
@@ -67,11 +81,9 @@ final class SpeechEngine {
             audio.onLevel = { [weak self] level in
                 Task { @MainActor in self?.onLevel?(level) }
             }
-            try audio.start(targetFormat: format) { buffer in
-                continuation.yield(AnalyzerInput(buffer: buffer))
-            }
+            try audio.start(targetFormat: format, onBuffer: feed)
         case .file(let url):
-            try FileFeeder.stream(url, as: format) { continuation.yield(AnalyzerInput(buffer: $0)) }
+            try FileFeeder.stream(url, as: format, onBuffer: feed)
         }
 
         let deliver = onResult
@@ -80,7 +92,8 @@ final class SpeechEngine {
                 for try await result in transcriber.results {
                     let text = String(result.text.characters)
                     let isFinal = result.isFinal
-                    await MainActor.run { deliver?(text, isFinal) }
+                    let words = Self.timedWords(in: result.text)
+                    await MainActor.run { deliver?(text, isFinal, words) }
                 }
             } catch {
                 NSLog("Jarvis: results stream ended with error: \(error)")
@@ -95,6 +108,16 @@ final class SpeechEngine {
         } catch {
             await cancel()
             throw error
+        }
+    }
+
+    /// Each run of text that carries an audio time range (usually one word).
+    private static func timedWords(in text: AttributedString) -> [TimedWord] {
+        text.runs.compactMap { run in
+            guard let r = run.audioTimeRange else { return nil }
+            let word = String(text[run.range].characters).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !word.isEmpty, r.start.isNumeric, r.end.isNumeric else { return nil }
+            return TimedWord(text: word, start: r.start.seconds, end: r.end.seconds)
         }
     }
 

@@ -170,7 +170,57 @@ enum StopPhraseTests {
     }
 }
 
+enum WakeTimingTests {
+    static func w(_ t: String, _ a: Double, _ b: Double) -> TimedWord { TimedWord(text: t, start: a, end: b) }
+    static func near(_ r: (start: Double, end: Double)?, _ a: Double, _ b: Double) -> Bool {
+        guard let r else { return false }
+        return abs(r.start - a) < 0.01 && abs(r.end - b) < 0.01
+    }
+
+    /// Final results: one run per word (real recognizer output).
+    static func perWord() {
+        let words = [w("So", 0, 0.33), w("anyway", 0.33, 0.96), w(",", 0.96, 0.96), w("hey", 0.96, 1.26),
+                     w("Jarvis", 1.26, 1.92), w(",", 1.92, 1.92), w("remind", 1.92, 2.46)]
+        expect(near(WakePhrase.timeRange(in: words), 0.96, 1.92))
+        expect(near(WakePhrase.timeRange(in: [w("hey", 0.5, 0.8), w(",", 0.8, 0.8), w("Jarvis", 0.8, 1.3)]), 0.5, 1.3))
+        expect(near(WakePhrase.timeRange(in: [w("Jarvis", 3.0, 3.5)]), 2.4, 3.5))
+    }
+
+    /// Interim results: a single run spanning everything heard so far.
+    static func singleRun() {
+        expect(near(WakePhrase.timeRange(in: [w("So anyway, hey Jarvis", 0, 2.16)]), 1.06, 2.16))
+        // "Jarvis" ends at character 10 of 20 → halfway through the run.
+        expect(near(WakePhrase.timeRange(in: [w("hey Jarvis remind me", 0, 2.0)]), 0, 1.0))
+    }
+
+    static func noName() {
+        expect(WakePhrase.timeRange(in: [w("hello there", 0, 1)]) == nil)
+        expect(WakePhrase.timeRange(in: []) == nil)
+    }
+}
+
+enum VoiceMatchTests {
+    static func cosineAndCentroid() {
+        expect(abs(VoiceMatch.cosine([1, 0], [1, 0]) - 1) < 1e-6)
+        expect(abs(VoiceMatch.cosine([1, 0], [0, 1])) < 1e-6)
+        expect(VoiceMatch.cosine([1, 0], [1, 0, 0]) == 0)
+        let c = VoiceMatch.centroid([[2, 0], [0, 2]])
+        expect(abs(c[0] - c[1]) < 1e-6 && abs(c[0] * c[0] + c[1] * c[1] - 1) < 1e-5)
+    }
+
+    static func trimsSilence() {
+        let rate = 16_000.0
+        let quiet = [Float](repeating: 0.001, count: 8000)
+        let loud = (0..<8000).map { Float(sin(Double($0) * 0.3)) * 0.5 }
+        let trimmed = VoiceMatch.trimSilence(quiet + loud + quiet, sampleRate: rate)
+        expect(trimmed.count > 7000 && trimmed.count < 8000 + 2 * 1300)
+        expect(VoiceMatch.trimSilence(quiet + quiet, sampleRate: rate).isEmpty)
+    }
+}
+
 let suites: [(String, [() -> Void])] = [
+    ("WakeTiming", [WakeTimingTests.perWord, WakeTimingTests.singleRun, WakeTimingTests.noName]),
+    ("VoiceMatch", [VoiceMatchTests.cosineAndCentroid, VoiceMatchTests.trimsSilence]),
     ("StopPhrase", [StopPhraseTests.stripsTrailingStop, StopPhraseTests.realRecognizerOutput, StopPhraseTests.onlyAtTheEnd]),
     ("WakePhrase", [WakePhraseTests.findsWakeAndRemainder, WakePhraseTests.ignoresNonWake, WakePhraseTests.usesFirstWakeOnly, WakePhraseTests.tailKeepsLastWords]),
     ("TextDiff", [TextDiffTests.correctsTailOnly, TextDiffTests.appendAndClear, TextDiffTests.countsGraphemesNotBytes, TextDiffTests.replayReproducesTarget]),

@@ -8,3 +8,4 @@ DerivedData/
 *.aiff
 *.p12
 *.pem
+vendor/

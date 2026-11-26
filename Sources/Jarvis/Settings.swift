@@ -28,6 +28,9 @@ final class AppSettings: ObservableObject {
     @Published var wakeWord: Bool { didSet { d.set(wakeWord, forKey: "wakeWord") } }
     /// After "Hey Jarvis", stop once you've been quiet this long.
     @Published var silenceSeconds: Double { didSet { d.set(silenceSeconds, forKey: "silenceSeconds") } }
+    /// Only the enrolled owner's voice can start dictation with "Hey Jarvis".
+    @Published var voiceLock: Bool { didSet { d.set(voiceLock, forKey: "voiceLock") } }
+    @Published var voiceStrictness: VoiceStrictness { didSet { d.set(voiceStrictness.rawValue, forKey: "voiceStrictness") } }
     @Published var launchAtLogin: Bool {
         didSet {
             do {
@@ -47,6 +50,8 @@ final class AppSettings: ObservableObject {
         showOverlay = d.object(forKey: "showOverlay") as? Bool ?? true
         wakeWord = d.object(forKey: "wakeWord") as? Bool ?? true
         silenceSeconds = d.object(forKey: "silenceSeconds") as? Double ?? 3
+        voiceLock = d.object(forKey: "voiceLock") as? Bool ?? true
+        voiceStrictness = VoiceStrictness(rawValue: d.string(forKey: "voiceStrictness") ?? "") ?? .balanced
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 

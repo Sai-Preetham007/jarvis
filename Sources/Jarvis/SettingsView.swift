@@ -5,6 +5,13 @@ struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var controller: DictationController
     @StateObject private var perms = PermissionStatus()
+    @StateObject private var enrollment: VoiceEnrollment
+
+    init(settings: AppSettings, controller: DictationController) {
+        self.settings = settings
+        self.controller = controller
+        _enrollment = StateObject(wrappedValue: VoiceEnrollment(controller: controller))
+    }
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -26,6 +33,36 @@ struct SettingsView: View {
                     ForEach(InsertMode.allCases) { Text($0.title).tag($0) }
                 }
                 TextField("Language (e.g. en_US, en_IN)", text: $settings.localeID)
+            }
+            Section("Only my voice") {
+                Toggle("Respond only to my voice", isOn: $settings.voiceLock)
+                    .disabled(controller.voiceProfile == nil || !settings.wakeWord)
+                Picker("Strictness", selection: $settings.voiceStrictness) {
+                    ForEach(VoiceStrictness.allCases) { Text($0.title).tag($0) }
+                }
+                .disabled(controller.voiceProfile == nil || !settings.voiceLock || !settings.wakeWord)
+                Text(voiceSummary).font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Button(controller.voiceProfile == nil ? "Set up my voice…" : "Record again…") { enrollment.enroll() }
+                    Button("Test") { enrollment.test() }
+                        .disabled(controller.voiceProfile == nil)
+                    Spacer()
+                    if controller.voiceProfile != nil {
+                        Button("Remove", role: .destructive) { enrollment.remove() }
+                    }
+                }
+                .disabled(enrollment.isBusy || controller.isActive)
+                if enrollment.isBusy {
+                    HStack(spacing: 8) {
+                        Image(systemName: "mic.fill").foregroundStyle(.red)
+                        Text(enrollment.message).bold()
+                    }
+                } else if !enrollment.message.isEmpty {
+                    Text(enrollment.message).font(.caption)
+                }
+                if !controller.lastVoiceCheck.isEmpty {
+                    Text(controller.lastVoiceCheck).font(.caption).foregroundStyle(.secondary)
+                }
             }
             Section("General") {
                 Toggle("Play start/stop sounds", isOn: $settings.playSounds)
@@ -56,6 +93,16 @@ struct SettingsView: View {
         .onChange(of: settings.hotkey) { _, new in controller.setHotkey(new) }
         .onChange(of: settings.wakeWord) { _, _ in controller.wakeWordSettingChanged() }
         .onChange(of: settings.localeID) { _, _ in controller.warmUp() }
+    }
+}
+
+extension SettingsView {
+    private var voiceSummary: String {
+        guard controller.voiceProfile != nil else {
+            return "Not set up: anyone who says “Hey Jarvis” near your Mac can start dictation. Set up your voice (5 short recordings) so only you can. The hotkey always works."
+        }
+        guard settings.voiceLock else { return "Your voice is saved, but anyone can use “Hey Jarvis” while this is off." }
+        return "Only your voice can start dictation with “Hey Jarvis”. Checked on your Mac; nothing is uploaded. The hotkey always works."
     }
 }
 

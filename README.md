@@ -11,13 +11,16 @@ Code's voice dictation, but in every app, with no subscription, account, API key
 - **"Hey Jarvis" wake word:** say *"Hey Jarvis, …"* and whatever follows is typed. Say
   **"Stop Jarvis"** or **"Thanks Jarvis"** to finish (the phrase isn't typed), or just stop
   talking. It ends after the silence time set in Settings (default 3 s).
+- **Only your voice:** record yourself saying "Hey Jarvis" five times in Settings, and the
+  wake word ignores everyone else. This is on-device speaker verification.
 - **Types into any app:** Terminal, Claude Code, VS Code, browsers, Slack, Notes and so on.
 - **Fully on-device:** Apple's `SpeechAnalyzer` + `DictationTranscriber` (macOS 26+), with
   automatic punctuation and no time limit.
 - **Menu-bar app:** a mic icon (red while listening) and a floating level meter with the live
   transcript.
-- **Zero dependencies:** plain Swift, AppKit and SwiftUI. It builds with just the Xcode
-  Command Line Tools.
+- **Few dependencies:** plain Swift, AppKit and SwiftUI. It builds with just the Xcode
+  Command Line Tools. The one add-on is the voice-ID engine: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+  and a 28 MB CAM++ speaker model, both Apache-2.0. `make` downloads them once into `vendor/`.
 
 ## Requirements
 
@@ -61,6 +64,15 @@ from Apple). After that, Jarvis works with Wi-Fi off.
 shows its orange mic dot. Audio is processed on-device and nothing is typed until the
 phrase is heard. Turn it off in Settings → *Say "Hey Jarvis" to start*.
 
+**Only my voice:** open Settings → *Only my voice* → **Set up my voice…** and say "Hey Jarvis"
+when asked, five times. Jarvis saves a voiceprint (a list of numbers, not audio) to
+`~/Library/Application Support/Jarvis/voiceprint.json`. Each time it hears "Hey Jarvis", it
+compares the audio of just those words with your voiceprint, which takes about 10 ms on-device.
+If they don't match, it ignores the request. **Test** shows your match score. *Strictness*
+sets the bar: Relaxed 0.40, Balanced 0.50, or Strict 0.60. Settings also shows the last
+check, for example "ignored, not your voice (0.21)". The hotkey always works for anyone at
+the keyboard.
+
 **Settings:** hotkey (Right ⌥ / Right ⌘ / Right ⌃ / fn), insert mode, language
 (`en_US`, `en_IN`, `en_GB`, …), sounds, overlay, launch at login.
 
@@ -76,6 +88,8 @@ phrase is heard. Turn it off in Settings → *Say "Hey Jarvis" to start*.
 make test     # unit checks for diffing / transcript / hotkey logic
 make run      # build + launch from ./build
 build/Jarvis.app/Contents/MacOS/Jarvis --transcribe-file speech.aiff   # test streaming without a mic
+build/Jarvis.app/Contents/MacOS/Jarvis --transcribe-file wake.aiff --enroll me1.aiff,me2.aiff   # + voice check
+build/Jarvis.app/Contents/MacOS/Jarvis --voice-score me1.aiff,me2.aiff other.aiff …            # raw match scores
 ```
 
 Make a test file with `say -o speech.aiff "hello jarvis, this is a test"`. The debug mode
@@ -88,12 +102,18 @@ Sources/
     Transcript.swift       volatile vs final result assembly
     HotkeyGesture.swift    tap-to-toggle vs hold-to-talk state machine
     WakePhrase.swift       "Hey Jarvis" detection + text after it
+    StopPhrase.swift       "Stop Jarvis" / "Thanks Jarvis"
+    VoiceMatch.swift       voiceprint math + where "Hey Jarvis" was spoken
+  CSherpaOnnx/           module map for the sherpa-onnx C API (vendor/, fetched by make)
   Jarvis/                the app
     SpeechEngine.swift     SpeechAnalyzer + DictationTranscriber streaming
     AudioCapture.swift     AVAudioEngine mic tap → recognizer format
     HotkeyMonitor.swift    global modifier-key monitor
     TextInjector.swift     CGEvent typing / clipboard paste
     DictationController.swift  wires it all together
+    AudioRing.swift        last 10 s of recognizer audio, by timestamp
+    VoiceID.swift          speaker embeddings, voiceprint storage, the voice gate
+    VoiceEnrollment.swift  record / test / remove your voice
     OverlayPanel.swift, SettingsView.swift, Settings.swift, Permissions.swift, main.swift
   JarvisCoreChecks/      `make test` runner
 ```

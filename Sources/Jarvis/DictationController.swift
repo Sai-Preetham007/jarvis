@@ -22,6 +22,10 @@ final class DictationController: ObservableObject {
     @Published var status: String = ""
     /// Whether the global hotkey is currently being received.
     @Published private(set) var hotkeyActive = false
+    /// The owner's enrolled voice ("only my voice"). nil = not set up.
+    @Published private(set) var voiceProfile = VoiceProfile.load()
+    /// The latest "Hey Jarvis" voice check, for Settings (e.g. "Ignored: not your voice (0.21)").
+    @Published private(set) var lastVoiceCheck = ""
 
     let settings: AppSettings
     private let engine = SpeechEngine()
@@ -36,6 +40,10 @@ final class DictationController: ObservableObject {
     private var armTask: Task<Void, Never>?
     /// Set when "Stop Jarvis" / "Thanks Jarvis" is heard: the final text to keep.
     private var stopPhraseOutput: String?
+    /// Someone else said "Hey Jarvis": ignore the rest of that segment.
+    private var ignoringSegment = false
+    /// Wake listening is paused (the mic is being used to record the owner's voice).
+    private var wakePaused = false
 
     /// Voice-started dictation ends after this much silence (Settings)…
     private var silenceToStop: TimeInterval { settings.silenceSeconds }
@@ -45,7 +53,7 @@ final class DictationController: ObservableObject {
     init(settings: AppSettings) {
         self.settings = settings
 
-        engine.onResult = { [weak self] text, isFinal in self?.handle(text: text, isFinal: isFinal) }
+        engine.onResult = { [weak self] text, isFinal, words in self?.handle(text: text, isFinal: isFinal, words: words) }
         engine.onLevel = { [weak self] l in self?.level = l }
 
         hotkey.choice = settings.hotkey
@@ -111,10 +119,11 @@ final class DictationController: ObservableObject {
     }
 
     private func rearmIfNeeded() {
-        guard settings.wakeWord, state == .idle, armTask == nil, Permissions.allGranted else { return }
+        guard settings.wakeWord, !wakePaused, state == .idle, armTask == nil, Permissions.allGranted else { return }
         state = .armed
         transcript = Transcript()
         cancelRequested = false
+        ignoringSegment = false
         armTask = Task {
             do {
                 try await engine.start(locale: settings.locale)
@@ -134,9 +143,19 @@ final class DictationController: ObservableObject {
     }
 
     /// Called while armed: look for the wake phrase in what's been heard.
-    private func handleArmed(text: String, isFinal: Bool) {
+    private func handleArmed(text: String, isFinal: Bool, words: [TimedWord]) {
+        if ignoringSegment {
+            // Someone else's "Hey Jarvis …": drop it all, start fresh next segment.
+            if isFinal { ignoringSegment = false; transcript = Transcript() }
+            return
+        }
         transcript.apply(text, isFinal: isFinal)
         if WakePhrase.contains(transcript.text) {
+            guard isOwnersVoice(words: words) else {
+                ignoringSegment = !isFinal
+                transcript = Transcript()
+                return
+            }
             // Switch the *same* running session into dictation. Words said right
             // after "Hey Jarvis" ("Hey Jarvis, remind me to…") are already flowing in.
             trigger = .voice
@@ -155,6 +174,52 @@ final class DictationController: ObservableObject {
             transcript = Transcript()
             if !tail.isEmpty { transcript.apply(tail, isFinal: true) }
         }
+    }
+
+    /// "Only my voice": compare the audio of "Hey Jarvis" with the enrolled voiceprint.
+    /// Always true when the lock is off or no voice has been enrolled.
+    private func isOwnersVoice(words: [TimedWord]) -> Bool {
+        guard settings.voiceLock, let profile = voiceProfile else { return true }
+        let t0 = Date()
+        let verdict = VoiceGate.check(ring: engine.recentAudio, words: words, profile: profile,
+                                      threshold: settings.voiceStrictness.threshold)
+        let ms = Date().timeIntervalSince(t0) * 1000
+        switch verdict {
+        case .owner(let s):
+            lastVoiceCheck = String(format: "Last “Hey Jarvis”: your voice ✓ (match %.2f)", s)
+            NSLog("Jarvis: wake accepted, voice match %.3f (%.0f ms)", s, ms)
+            return true
+        case .stranger(let s):
+            lastVoiceCheck = String(format: "Last “Hey Jarvis”: ignored, not your voice (match %.2f)", s)
+            NSLog("Jarvis: wake ignored, voice match %.3f below %.2f (%.0f ms)", s, settings.voiceStrictness.threshold, ms)
+            return false
+        case .unchecked(let why):
+            lastVoiceCheck = "Last “Hey Jarvis”: couldn't check voice (\(why)), allowed"
+            NSLog("Jarvis: wake voice check skipped: \(why)")
+            return true
+        }
+    }
+
+    // MARK: Voice enrollment
+
+    /// Free the microphone from wake listening (for recording the owner's voice).
+    func pauseWakeListening() async {
+        wakePaused = true
+        guard state == .armed else { return }
+        state = .idle
+        await armTask?.value
+        await engine.cancel()
+    }
+
+    func resumeWakeListening() {
+        wakePaused = false
+        rearmIfNeeded()
+    }
+
+    func setVoiceProfile(_ profile: VoiceProfile?) {
+        if let profile { try? profile.save() } else { VoiceProfile.delete() }
+        voiceProfile = profile
+        lastVoiceCheck = ""
     }
 
     private func checkSilence() {
@@ -284,11 +349,11 @@ final class DictationController: ObservableObject {
 
     // MARK: Results
 
-    private func handle(text: String, isFinal: Bool) {
+    private func handle(text: String, isFinal: Bool, words: [TimedWord]) {
         guard !cancelRequested else { return }
         switch state {
         case .armed:
-            handleArmed(text: text, isFinal: isFinal)
+            handleArmed(text: text, isFinal: isFinal, words: words)
         case .starting, .listening, .finishing:
             let before = output()
             transcript.apply(text, isFinal: isFinal)
