@@ -48,7 +48,7 @@ struct OnboardingView: View {
     var body: some View {
         ZStack {
             Brand.background.ignoresSafeArea()
-            RadialGradient(colors: [Brand.cyan.opacity(0.18), .clear], center: .init(x: 0.5, y: 0.25),
+            RadialGradient(colors: [Brand.lavender.opacity(0.18), .clear], center: .init(x: 0.5, y: 0.25),
                            startRadius: 0, endRadius: 420)
                 .ignoresSafeArea()
             VStack(spacing: 0) {
@@ -83,7 +83,7 @@ struct OnboardingView: View {
         VStack(spacing: 14) {
             Spacer(minLength: 0)
             AppIconView(size: 108)
-                .shadow(color: Brand.cyan.opacity(0.35), radius: 24)
+                .shadow(color: Brand.lavender.opacity(0.35), radius: 24)
             Text("Meet Jarvis").font(.system(size: 40, weight: .bold))
             GradientText(Brand.tagline, font: .system(size: 22, weight: .semibold))
             Text(Brand.pitch)
@@ -229,7 +229,7 @@ struct OnboardingView: View {
             Spacer(minLength: 0)
             ZStack {
                 Circle().fill(Brand.accent).frame(width: 88, height: 88)
-                    .shadow(color: Brand.cyan.opacity(0.5), radius: 24)
+                    .shadow(color: Brand.lavender.opacity(0.5), radius: 24)
                 Image(systemName: "checkmark").font(.system(size: 40, weight: .bold)).foregroundStyle(Brand.night)
             }
             Text("You’re all set").font(.system(size: 34, weight: .bold))
@@ -308,7 +308,7 @@ private struct SwitchRow: View {
         HStack {
             Text(title).font(.system(size: 13))
             Spacer()
-            Toggle("", isOn: $isOn).labelsHidden().toggleStyle(.switch).tint(Brand.cyan)
+            Toggle("", isOn: $isOn).labelsHidden().toggleStyle(.switch).tint(Brand.lavender)
         }
     }
 }
@@ -363,12 +363,12 @@ private struct MicOrb: View {
     var body: some View {
         ZStack {
             Circle()
-                .fill(Brand.cyan.opacity(active ? 0.10 + 0.25 * level : 0.06))
+                .fill(Brand.lavender.opacity(active ? 0.10 + 0.25 * level : 0.06))
                 .scaleEffect(active ? 1 + 0.25 * level : 1)
             Circle()
                 .strokeBorder(Brand.accent, lineWidth: active ? 4 : 2)
                 .padding(18)
-                .shadow(color: Brand.cyan.opacity(active ? 0.7 : 0.2), radius: active ? 18 : 6)
+                .shadow(color: Brand.lavender.opacity(active ? 0.7 : 0.2), radius: active ? 18 : 6)
             Circle().fill(Brand.night.opacity(0.6)).padding(22)
             Image(systemName: done ? "checkmark" : "mic.fill")
                 .font(.system(size: 46, weight: .semibold))
@@ -456,7 +456,7 @@ private struct MenuBarPreview: View {
         .padding(.vertical, 6)
         .background(Capsule().fill(.white.opacity(0.08)))
         .overlay(alignment: .bottom) {
-            Text("↑ Jarvis").font(.system(size: 11, weight: .semibold)).foregroundStyle(Brand.cyan)
+            Text("↑ Jarvis").font(.system(size: 11, weight: .semibold)).foregroundStyle(Brand.lavender)
                 .offset(x: 18, y: 22)
         }
     }

@@ -59,7 +59,7 @@ private struct OverlayView: View {
         .frame(width: 520, height: 50)
         .background(Capsule().fill(Brand.night.opacity(0.92)))
         .overlay(Capsule().strokeBorder(Brand.accent.opacity(0.55), lineWidth: 1))
-        .shadow(color: Brand.cyan.opacity(0.25), radius: 14)
+        .shadow(color: Brand.lavender.opacity(0.25), radius: 14)
         .padding(10)
     }
 
@@ -87,7 +87,7 @@ private struct LevelBars: View {
         HStack(alignment: .center, spacing: 2.5) {
             ForEach(weights.indices, id: \.self) { i in
                 Capsule()
-                    .fill(active ? AnyShapeStyle(LinearGradient(colors: [Brand.cyan, Brand.violet], startPoint: .top, endPoint: .bottom))
+                    .fill(active ? AnyShapeStyle(LinearGradient(colors: [Brand.lavender, Brand.iris], startPoint: .top, endPoint: .bottom))
                                  : AnyShapeStyle(Color.gray))
                     .frame(width: 3.5, height: max(4, CGFloat(level * weights[i]) * 20))
             }

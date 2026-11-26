@@ -1,5 +1,5 @@
 // Draws the Jarvis app icon: a voice waveform that ends in a text cursor
-// ("speak → it types") on a deep indigo tile with a soft glow.
+// ("speak → it types") on a deep blue-violet tile with a soft lavender glow.
 //
 //   swift scripts/make-icon.swift Resources/AppIcon.icns
 //
@@ -27,7 +27,7 @@ func drawIcon(size px: Int) -> CGImage {
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: rgb(0x000000, 0.35))
     ctx.addPath(tilePath)
-    ctx.setFillColor(rgb(0x0B1026))
+    ctx.setFillColor(rgb(0x0E0D24))
     ctx.fillPath()
     ctx.restoreGState()
 
@@ -35,13 +35,13 @@ func drawIcon(size px: Int) -> CGImage {
     ctx.addPath(tilePath)
     ctx.clip()
 
-    // Background: midnight → indigo, diagonal.
-    let bg = CGGradient(colorsSpace: cs, colors: [rgb(0x070B1F), rgb(0x1B1F5C), rgb(0x3B2A8F)] as CFArray,
+    // Background: blue-violet night → purple, diagonal.
+    let bg = CGGradient(colorsSpace: cs, colors: [rgb(0x0B0A1E), rgb(0x1C1846), rgb(0x3E2A78)] as CFArray,
                         locations: [0, 0.55, 1])!
     ctx.drawLinearGradient(bg, start: CGPoint(x: 100, y: 100), end: CGPoint(x: 924, y: 924), options: [])
 
     // Soft glow behind the waveform.
-    let glow = CGGradient(colorsSpace: cs, colors: [rgb(0x4FD1FF, 0.45), rgb(0x7C5CFF, 0.18), rgb(0x7C5CFF, 0)] as CFArray,
+    let glow = CGGradient(colorsSpace: cs, colors: [rgb(0xB68FF6, 0.34), rgb(0x8C86FF, 0.12), rgb(0x8C86FF, 0)] as CFArray,
                           locations: [0, 0.45, 1])!
     ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 470, y: 512), startRadius: 0,
                            endCenter: CGPoint(x: 470, y: 512), endRadius: 420, options: [])
@@ -50,20 +50,20 @@ func drawIcon(size px: Int) -> CGImage {
     let sheen = CGGradient(colorsSpace: cs, colors: [rgb(0xFFFFFF, 0.10), rgb(0xFFFFFF, 0)] as CFArray, locations: [0, 1])!
     ctx.drawLinearGradient(sheen, start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 640), options: [])
 
-    // Waveform bars: rounded, cyan → violet, heights shaped like a spoken word.
+    // Waveform bars: rounded, pale lavender → lavender → blue-violet, heights shaped like a spoken word.
     let heights: [CGFloat] = [120, 230, 360, 470, 340, 250, 160]
     let barW: CGFloat = 50, gap: CGFloat = 26
     let caretGap: CGFloat = 46, caretW: CGFloat = 30, caretH: CGFloat = 470
     let totalW = CGFloat(heights.count) * barW + CGFloat(heights.count - 1) * gap + caretGap + caretW
     var x = 512 - totalW / 2
     let midY: CGFloat = 512
-    let barGrad = CGGradient(colorsSpace: cs, colors: [rgb(0x4FD1FF), rgb(0x8F7BFF)] as CFArray, locations: [0, 1])!
+    let barGrad = CGGradient(colorsSpace: cs, colors: [rgb(0xE6D9FF), rgb(0xB68FF6), rgb(0x8C86FF)] as CFArray, locations: [0, 0.5, 1])!
     for h in heights {
         let r = CGRect(x: x, y: midY - h / 2, width: barW, height: h)
         ctx.saveGState()
-        ctx.setShadow(offset: .zero, blur: 30, color: rgb(0x4FD1FF, 0.55))
+        ctx.setShadow(offset: .zero, blur: 30, color: rgb(0xB68FF6, 0.6))
         ctx.addPath(CGPath(roundedRect: r, cornerWidth: barW / 2, cornerHeight: barW / 2, transform: nil))
-        ctx.setFillColor(rgb(0x4FD1FF))
+        ctx.setFillColor(rgb(0xB68FF6))
         ctx.fillPath()
         ctx.restoreGState()
         ctx.saveGState()

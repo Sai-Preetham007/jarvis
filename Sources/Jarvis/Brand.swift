@@ -7,16 +7,16 @@ enum Brand {
     static let tagline = "Talk. It types."
     static let pitch = "Real-time voice dictation for every app on your Mac. Private, offline, and tuned to your voice."
 
-    // Colors from the app icon.
-    static let cyan = Color(red: 0x4F / 255, green: 0xD1 / 255, blue: 1)
-    static let violet = Color(red: 0x8F / 255, green: 0x7B / 255, blue: 1)
-    static let night = Color(red: 0x07 / 255, green: 0x0B / 255, blue: 0x1F / 255)
-    static let indigo = Color(red: 0x1B / 255, green: 0x1F / 255, blue: 0x5C / 255)
-    static let purple = Color(red: 0x3B / 255, green: 0x2A / 255, blue: 0x8F / 255)
+    // Colors from the app icon: lavender glow and blue-violet on a deep blue-violet night.
+    static let lavender = Color(red: 0xB6 / 255, green: 0x8F / 255, blue: 0xF6 / 255)
+    static let iris = Color(red: 0x8C / 255, green: 0x86 / 255, blue: 1)
+    static let night = Color(red: 0x0E / 255, green: 0x0D / 255, blue: 0x24 / 255)
+    static let indigo = Color(red: 0x1C / 255, green: 0x18 / 255, blue: 0x46 / 255)
+    static let purple = Color(red: 0x3E / 255, green: 0x2A / 255, blue: 0x78 / 255)
     static let success = Color(red: 0x3D / 255, green: 0xDC / 255, blue: 0x97 / 255)
 
     static var accent: LinearGradient {
-        LinearGradient(colors: [cyan, violet], startPoint: .leading, endPoint: .trailing)
+        LinearGradient(colors: [lavender, iris], startPoint: .leading, endPoint: .trailing)
     }
     static var background: LinearGradient {
         LinearGradient(colors: [night, indigo, purple], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -48,7 +48,7 @@ struct AppIconView: View {
     }
 }
 
-/// Text filled with the cyan → violet accent.
+/// Text filled with the lavender → blue-violet accent.
 struct GradientText: View {
     let text: String
     let font: Font
@@ -93,7 +93,7 @@ struct IconTile: View {
     var size: CGFloat = 40
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-            .fill(LinearGradient(colors: [Brand.cyan.opacity(0.22), Brand.violet.opacity(0.22)],
+            .fill(LinearGradient(colors: [Brand.lavender.opacity(0.22), Brand.iris.opacity(0.22)],
                                  startPoint: .topLeading, endPoint: .bottomTrailing))
             .overlay(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).strokeBorder(.white.opacity(0.12)))
             .overlay(Image(systemName: symbol)
