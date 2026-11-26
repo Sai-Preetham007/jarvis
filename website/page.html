@@ -1,0 +1,471 @@
+<title>Jarvis for Mac</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!-- Fonts are stored with the site (scripts/build-site.py fills this in): no third-party font server. -->
+<style>
+/*FONTS*/
+/* Layout: one narrow reading column that widens for the hero demo and the screenshot strip.
+   Single dark look by choice: it is the app's own night-indigo world, lit by the cursor's cyan. */
+:root {
+  --night: #070B1F;        /* page ground, from the icon */
+  --deep: #0E1335;         /* raised surfaces */
+  --line: #262C5E;         /* hairlines, card edges */
+  --ink: #EEF0FF;          /* primary text, faintly blue */
+  --muted: #A3A9D6;        /* secondary text */
+  --cyan: #4FD1FF;         /* the accent: live words, the cursor */
+  --violet: #8F7BFF;       /* second accent, used sparingly */
+  --warn: #FF8A7A;         /* "someone else" in the voice scale */
+  --display: "Familjen Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --body: "Instrument Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --step-0: 1rem; --step-1: 1.2rem; --step-2: 1.6rem; --step-3: 2.4rem; --step-4: clamp(2.6rem, 7vw, 4.8rem);
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { background: var(--night); color: var(--ink); font: 400 var(--step-0)/1.6 var(--body); -webkit-font-smoothing: antialiased; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--night); }
+a { color: inherit; }
+img { max-width: 100%; display: block; }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; margin: 0; }
+h2 { font-size: var(--step-3); }
+h3 { font-size: var(--step-1); letter-spacing: -0.01em; line-height: 1.2; }
+p { margin: 0; }
+.wrap { width: 100%; max-width: 1120px; margin-inline: auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.narrow { max-width: 760px; }
+section { padding-block: clamp(4rem, 9vw, 7rem); }
+.eyebrow { font: 500 0.78rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cyan); }
+.lede { color: var(--muted); font-size: var(--step-1); max-width: 60ch; }
+.caret { display: inline-block; width: 0.09em; height: 0.9em; background: var(--cyan); border-radius: 99px; vertical-align: -0.08em; margin-left: 0.06em; box-shadow: 0 0 18px var(--cyan); animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 6px; }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.8rem 1.35rem; border-radius: 999px; font: 600 1rem/1 var(--body); text-decoration: none; cursor: pointer; border: 0; transition: transform .15s ease, box-shadow .15s ease; }
+.btn-primary { background: linear-gradient(90deg, var(--cyan), var(--violet)); color: var(--night); box-shadow: 0 8px 30px -10px var(--cyan); }
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 12px 36px -10px var(--cyan); }
+.btn-ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn-ghost:hover { border-color: var(--muted); }
+.checkout-note { font-size: 0.85rem; color: var(--muted); min-height: 1.3em; }
+
+/* Nav */
+.nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--night) 86%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.nav .wrap { display: flex; align-items: center; gap: 1.5rem; padding-block: 0.8rem; }
+.brand { display: flex; align-items: center; gap: 0.6rem; font: 700 1.2rem/1 var(--display); text-decoration: none; }
+.brand img { width: 30px; height: 30px; }
+.nav-links { display: flex; gap: 1.4rem; margin-left: auto; font-size: 0.95rem; color: var(--muted); }
+.nav-links a { text-decoration: none; }
+.nav-links a:hover { color: var(--ink); }
+.nav .btn { padding: 0.55rem 1rem; font-size: 0.9rem; }
+@media (max-width: 720px) { .nav-links { display: none; } .nav .btn { margin-left: auto; } }
+
+/* Hero */
+.hero { padding-block: clamp(3rem, 7vw, 5.5rem) clamp(3rem, 6vw, 5rem); position: relative; overflow: hidden; }
+.hero::before { content: ""; position: absolute; inset: -20% -10% auto auto; width: 70vw; height: 70vw; max-width: 900px; max-height: 900px; background: radial-gradient(closest-side, color-mix(in srgb, var(--cyan) 16%, transparent), transparent); pointer-events: none; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(2rem, 5vw, 4rem); align-items: center; position: relative; }
+@media (max-width: 900px) { .hero-grid { grid-template-columns: minmax(0, 1fr); } }
+.hero h1 { font-size: var(--step-4); }
+.hero h1 .typed { color: var(--cyan); }
+.hero-copy { display: grid; gap: 1.4rem; }
+.hero-ctas { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; }
+.req { font: 400 0.82rem/1.5 var(--mono); color: var(--muted); }
+
+/* Hero demo: a message box being dictated into */
+figure { margin: 0; }
+.demo { background: var(--deep); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 40px 80px -40px #000, 0 0 0 1px color-mix(in srgb, var(--cyan) 8%, transparent); overflow: hidden; min-width: 0; }
+.demo-bar { display: flex; align-items: center; gap: 0.45rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); }
+.demo-bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
+.demo-bar span { margin-left: 0.6rem; font: 500 0.8rem/1 var(--mono); color: var(--muted); }
+.demo-body { padding: 1.4rem 1.3rem 1.2rem; display: grid; gap: 1rem; }
+.msg-meta { font-size: 0.8rem; color: var(--muted); }
+.msg { font-size: clamp(1.05rem, 2.2vw, 1.25rem); line-height: 1.55; min-height: 6.3em; overflow-wrap: anywhere; }
+.msg .vol { color: var(--muted); background: color-mix(in srgb, var(--violet) 18%, transparent); border-radius: 4px; padding: 0 2px; }
+.pill { display: flex; align-items: center; gap: 0.8rem; background: var(--night); border: 1px solid color-mix(in srgb, var(--cyan) 45%, transparent); border-radius: 999px; padding: 0.45rem 1rem 0.45rem 0.5rem; box-shadow: 0 0 24px -8px var(--cyan); }
+.bars { display: flex; align-items: center; gap: 3px; height: 22px; width: 34px; justify-content: center; border-radius: 50%; }
+.bars b { width: 3.5px; border-radius: 9px; background: linear-gradient(var(--cyan), var(--violet)); height: 6px; transition: height .09s ease-out; }
+.pill-text { font-size: 0.88rem; color: var(--muted); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill-hint { font: 400 0.72rem/1 var(--mono); color: var(--muted); opacity: 0.8; white-space: nowrap; }
+@media (max-width: 480px) { .pill-hint { display: none; } }
+.demo-caption { font: 400 0.78rem/1.5 var(--mono); color: var(--muted); padding: 0 1.3rem 1.2rem; }
+.demo-caption em { font-style: normal; color: var(--ink); background: color-mix(in srgb, var(--violet) 18%, transparent); border-radius: 4px; padding: 0 3px; }
+
+/* Ways to start */
+.ways { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--deep); padding-block: clamp(2.5rem, 5vw, 3.5rem); }
+.ways-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
+@media (max-width: 820px) { .ways-grid { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; } }
+.way { display: grid; gap: 0.5rem; align-content: start; }
+.way .say { font: 600 var(--step-1)/1.3 var(--display); }
+.way p { color: var(--muted); }
+kbd { font: 600 0.85rem/1 var(--body); color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); border-bottom-width: 3px; border-radius: 7px; padding: 0.25rem 0.5rem; white-space: nowrap; }
+
+/* Section headers */
+.head { display: grid; gap: 1rem; margin-bottom: clamp(2rem, 4vw, 3rem); }
+
+/* Only your voice */
+.voice-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 4rem); align-items: center; }
+@media (max-width: 900px) { .voice-grid { grid-template-columns: minmax(0, 1fr); } }
+.voice-points { display: grid; gap: 1.2rem; }
+.voice-points div { display: grid; gap: 0.25rem; }
+.voice-points p { color: var(--muted); }
+.scale { background: var(--deep); border: 1px solid var(--line); border-radius: 18px; padding: 1.6rem 1.4rem 1.3rem; display: grid; gap: 1.2rem; min-width: 0; }
+.scale-title { font: 500 0.8rem/1.4 var(--mono); color: var(--muted); letter-spacing: 0.04em; }
+.track { position: relative; height: 150px; margin-inline: 0.5rem; }
+.axis { position: absolute; left: 0; right: 0; bottom: 28px; height: 2px; background: var(--line); }
+.tick { position: absolute; bottom: 0; transform: translateX(-50%); font: 400 0.72rem/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.tick::before { content: ""; position: absolute; left: 50%; bottom: 18px; width: 1px; height: 8px; background: var(--line); }
+.band { position: absolute; bottom: 34px; height: 40px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 22%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); }
+.band span, .you span, .threshold span { position: absolute; white-space: nowrap; font: 500 0.75rem/1.2 var(--mono); }
+.band span { bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); color: var(--warn); }
+.you { position: absolute; bottom: 34px; width: 14px; height: 70px; transform: translateX(-50%); border-radius: 99px; background: var(--cyan); box-shadow: 0 0 20px var(--cyan); }
+.you span { bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); color: var(--cyan); }
+.threshold { position: absolute; bottom: 30px; top: 0; width: 0; border-left: 2px dashed var(--muted); }
+.threshold span { top: 0; left: 8px; color: var(--muted); }
+.scale-note { font-size: 0.85rem; color: var(--muted); }
+
+/* Apps */
+.apps { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.apps span { border: 1px solid var(--line); border-radius: 999px; padding: 0.45rem 0.95rem; color: var(--ink); font-size: 0.95rem; background: color-mix(in srgb, var(--deep) 70%, transparent); }
+
+/* Screens */
+.screens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; }
+@media (max-width: 900px) { .screens { grid-template-columns: minmax(0, 1fr); } }
+.screens figure { margin: 0; display: grid; gap: 0.7rem; min-width: 0; }
+.screens img { border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 30px 60px -35px #000; width: 100%; height: auto; }
+.screens figcaption { font-size: 0.92rem; color: var(--muted); }
+.screens figcaption b { color: var(--ink); font-weight: 600; }
+
+/* Privacy */
+.privacy { background: var(--deep); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.6rem; }
+@media (max-width: 900px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .facts { grid-template-columns: minmax(0, 1fr); } }
+.fact { display: grid; gap: 0.35rem; align-content: start; }
+.fact .big { font: 700 var(--step-3)/1 var(--display); color: var(--cyan); font-variant-numeric: tabular-nums; }
+.fact p { color: var(--muted); font-size: 0.95rem; }
+
+/* Pricing */
+.price-card { border: 1px solid color-mix(in srgb, var(--cyan) 40%, var(--line)); border-radius: 22px; padding: clamp(1.6rem, 4vw, 2.6rem); background: linear-gradient(160deg, color-mix(in srgb, var(--violet) 10%, var(--deep)), var(--deep)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; align-items: center; }
+@media (max-width: 820px) { .price-card { grid-template-columns: minmax(0, 1fr); } }
+.price { font: 700 clamp(3rem, 8vw, 4.5rem)/1 var(--display); letter-spacing: -0.03em; }
+.price small { font: 500 1rem/1 var(--body); color: var(--muted); letter-spacing: 0; margin-left: 0.4rem; }
+.price-side { display: grid; gap: 1rem; }
+.includes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.includes li { display: flex; gap: 0.7rem; align-items: baseline; }
+.includes li::before { content: ""; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--cyan); transform: translateY(-0.05rem); }
+
+/* FAQ */
+.faq { display: grid; gap: 0.6rem; }
+.faq details { border: 1px solid var(--line); border-radius: 14px; background: var(--deep); }
+.faq summary { cursor: pointer; padding: 1rem 1.2rem; font: 600 1.05rem/1.4 var(--display); list-style: none; display: flex; justify-content: space-between; gap: 1rem; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; color: var(--cyan); font-family: var(--mono); }
+.faq details[open] summary::after { content: "−"; }
+.faq details p { padding: 0 1.2rem 1.1rem; color: var(--muted); }
+
+/* Footer */
+footer { border-top: 1px solid var(--line); padding-block: 2.5rem; color: var(--muted); font-size: 0.85rem; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: space-between; align-items: center; }
+</style>
+
+<nav class="nav" aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis</a>
+    <div class="nav-links">
+      <a href="#how">How it works</a>
+      <a href="#voice">Only your voice</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#pricing">Download</a>
+      <a href="#faq">FAQ</a>
+    </div>
+    <a class="btn btn-primary" href="#pricing" data-buy>Download free</a>
+  </div>
+</nav>
+
+<main id="top">
+  <header class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow">Voice dictation for macOS</span>
+        <h1>Talk. <span class="typed">It types.</span><span class="caret" aria-hidden="true"></span></h1>
+        <p class="lede">Jarvis turns your voice into text in any app on your Mac, word by word while you speak. It runs entirely on your Mac and answers only to your voice.</p>
+        <div class="hero-ctas">
+          <a class="btn btn-primary" href="#pricing" data-buy>Download Jarvis free</a>
+          <a class="btn btn-ghost" href="#how">See how it works</a>
+        </div>
+        <p class="req">Free · Version 1.0 · 40 MB · Apple silicon Macs · macOS 26 or later</p>
+      </div>
+
+      <figure class="demo" aria-label="Example: Jarvis typing a dictated message">
+        <div class="demo-bar"><i></i><i></i><i></i><span>Message to #launch</span></div>
+        <div class="demo-body">
+          <div class="msg-meta">You are typing in any app. Jarvis is doing the typing.</div>
+          <p class="msg" id="msg">Quick update: the build is ready and the release notes are in the shared folder. Let's ship on Friday.<span class="caret" aria-hidden="true"></span></p>
+          <div class="pill" aria-hidden="true">
+            <div class="bars" id="bars"><b></b><b></b><b></b><b></b><b></b></div>
+            <div class="pill-text" id="pillText">Listening…</div>
+            <div class="pill-hint">“Thanks Jarvis” to finish</div>
+          </div>
+        </div>
+        <figcaption class="demo-caption">Words appear while you talk. A word it isn't sure of yet shows like <em>this</em> and fixes itself a moment later.</figcaption>
+      </figure>
+    </div>
+  </header>
+
+  <div class="ways" id="how">
+    <div class="wrap ways-grid">
+      <div class="way">
+        <span class="eyebrow">With a key</span>
+        <div class="say">Hold <kbd>Right ⌥</kbd> and talk</div>
+        <p>Let go and you're done. Or tap once to start and tap again to stop. You can pick another key in Settings.</p>
+      </div>
+      <div class="way">
+        <span class="eyebrow">Hands-free</span>
+        <div class="say">“Hey Jarvis, …”</div>
+        <p>Everything you say after the wake phrase is typed where your cursor is. “Hey Jarvis” itself never is.</p>
+      </div>
+      <div class="way">
+        <span class="eyebrow">To finish</span>
+        <div class="say">“Thanks Jarvis”</div>
+        <p>Ends dictation right away and isn't typed. Or just stop talking: Jarvis finishes after a few seconds of quiet.</p>
+      </div>
+    </div>
+  </div>
+
+  <section id="voice">
+    <div class="wrap voice-grid">
+      <div>
+        <div class="head">
+          <span class="eyebrow">Only your voice</span>
+          <h2>Your colleague says “Hey Jarvis”. Nothing happens.</h2>
+          <p class="lede">The first time you open Jarvis, you say “Hey Jarvis” five times. Jarvis keeps a voiceprint on your Mac and checks it every time it hears the wake phrase.</p>
+        </div>
+        <div class="voice-points">
+          <div><h3>Ignores the TV and video calls</h3><p>A voice from a meeting, a podcast or the next desk doesn't match yours, so Jarvis stays quiet.</p></div>
+          <div><h3>Checked in about 10 milliseconds</h3><p>The check runs on your Mac before a single word is typed. You won't notice it.</p></div>
+          <div><h3>Each person sets up their own</h3><p>Two people on one Mac each record their own voice in their own account. You can test it, record again or switch it off in Settings.</p></div>
+        </div>
+      </div>
+
+      <figure class="scale" aria-label="Voice match scores: you 0.84; other voices 0.17 to 0.32; Jarvis needs 0.50">
+        <div class="scale-title">VOICE MATCH SCORE FOR “HEY JARVIS” · TESTING</div>
+        <div class="track">
+          <div class="axis"></div>
+          <div class="band" style="left: 17%; width: 15%;"><span>Other voices 0.17–0.32</span></div>
+          <div class="threshold" style="left: 50%;"><span>Needs 0.50</span></div>
+          <div class="you" style="left: 84%;"><span>You 0.84</span></div>
+          <span class="tick" style="left: 0%;">0</span>
+          <span class="tick" style="left: 25%;">0.25</span>
+          <span class="tick" style="left: 50%;">0.50</span>
+          <span class="tick" style="left: 75%;">0.75</span>
+          <span class="tick" style="left: 100%;">1</span>
+        </div>
+        <p class="scale-note">In testing, the enrolled speaker scored 0.84 and six other voices scored between 0.17 and 0.32. Strictness can be set to Relaxed (0.40), Balanced (0.50) or Strict (0.60).</p>
+      </figure>
+    </div>
+  </section>
+
+  <section style="padding-top: 0;">
+    <div class="wrap">
+      <div class="head narrow">
+        <span class="eyebrow">Works where you already type</span>
+        <h2>If it has a cursor, Jarvis can type into it.</h2>
+        <p class="lede">Jarvis types the way your keyboard does, so there's nothing to install in each app and no copying and pasting.</p>
+      </div>
+      <div class="apps">
+        <span>Mail</span><span>Slack</span><span>Notes</span><span>Messages</span><span>Google Docs</span><span>Notion</span><span>VS Code</span><span>Xcode</span><span>Terminal</span><span>Safari &amp; Chrome</span><span>AI chat apps</span><span>Word &amp; Pages</span>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding-top: 0;">
+    <div class="wrap">
+      <div class="head narrow">
+        <span class="eyebrow">Set up in two minutes</span>
+        <h2>A short guide gets you from download to dictating.</h2>
+      </div>
+      <div class="screens">
+        <figure>
+          <img src="img/welcome-1-welcome.jpg" alt="Jarvis welcome screen explaining its three main features" width="760" height="615" loading="lazy" decoding="async">
+          <figcaption><b>Meet Jarvis.</b> What it does, in one screen.</figcaption>
+        </figure>
+        <figure>
+          <img src="img/welcome-3-voice.jpg" alt="Voice setup screen with a microphone and five progress dots" width="760" height="615" loading="lazy" decoding="async">
+          <figcaption><b>Teach it your voice.</b> Say “Hey Jarvis” five times.</figcaption>
+        </figure>
+        <figure>
+          <img src="img/welcome-4-tryIt.jpg" alt="Try it screen with instructions and a text box to dictate into" width="760" height="615" loading="lazy" decoding="async">
+          <figcaption><b>Try it right there.</b> Dictate into a test box before you leave the guide.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="privacy" id="privacy">
+    <div class="wrap">
+      <div class="head narrow">
+        <span class="eyebrow">Private by design</span>
+        <h2>Your words stay on your Mac.</h2>
+        <p class="lede">Jarvis uses Apple's on-device speech recognition. Your audio is never uploaded, and there's no account to create.</p>
+      </div>
+      <div class="facts">
+        <div class="fact"><span class="big">0</span><p>servers. Jarvis has no cloud and sends nothing anywhere.</p></div>
+        <div class="fact"><span class="big">0</span><p>accounts or sign-ins. Open it and start talking.</p></div>
+        <div class="fact"><span class="big">1×</span><p>download of Apple's speech model, the first time. After that it works with Wi-Fi off.</p></div>
+        <div class="fact"><span class="big">∞</span><p>no time limit or word cap. Dictate a sentence or a whole chapter.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="pricing">
+    <div class="wrap">
+      <div class="price-card">
+        <div style="display: grid; gap: 1rem;">
+          <span class="eyebrow">Price</span>
+          <div class="price">Free<small>for everyone</small></div>
+          <p class="lede">Every feature, free. No subscription, no trial, no account and no credit card.</p>
+          <div style="display: grid; gap: 0.5rem; justify-items: start;">
+            <a class="btn btn-primary" href="#pricing" data-buy id="buyBtn">Download Jarvis</a>
+            <p class="checkout-note" id="buyNote" aria-live="polite">Jarvis.dmg · Version 1.0 · <a href="https://github.com/Sai-Preetham007/jarvis/releases/latest">Release notes</a></p>
+          </div>
+        </div>
+        <div class="price-side">
+          <ul class="includes">
+            <li>Real-time dictation in every app</li>
+            <li>“Hey Jarvis” wake phrase and “Thanks Jarvis” to finish</li>
+            <li>Voice lock that answers only to you</li>
+            <li>Hold-to-talk or tap-to-toggle on the key you choose</li>
+            <li>Automatic punctuation, no time limits</li>
+            <li>Runs offline, with no account</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" style="padding-top: 0;">
+    <div class="wrap narrow">
+      <div class="head"><span class="eyebrow">Questions</span><h2>Before you buy</h2></div>
+      <div class="faq">
+        <details>
+          <summary>Is it really free?</summary>
+          <p>Yes. Jarvis is free for everyone right now, with every feature included. There's no subscription, no trial period and nothing to pay.</p>
+        </details>
+        <details>
+          <summary>Which Macs does Jarvis run on?</summary>
+          <p>Macs with Apple silicon (M1 or later) running macOS 26 or later. Jarvis relies on Apple's newest on-device speech recognition, which earlier versions of macOS don't have.</p>
+        </details>
+        <details>
+          <summary>macOS says it can't verify Jarvis. What do I do?</summary>
+          <p>Jarvis is free and isn't registered with Apple yet, so macOS asks you to confirm the first time. Click Done on the warning, open System Settings → Privacy &amp; Security, scroll down, click Open Anyway and confirm. You only do this once.</p>
+        </details>
+        <details>
+          <summary>Does it need the internet?</summary>
+          <p>Only once, so macOS can download Apple's speech model for your language. After that, Jarvis works fully offline.</p>
+        </details>
+        <details>
+          <summary>What happens if someone else says “Hey Jarvis”?</summary>
+          <p>If you've set up your voice, nothing. Jarvis compares the wake phrase with your voiceprint and ignores anyone who doesn't match. The shortcut key always works, for whoever is at the keyboard.</p>
+        </details>
+        <details>
+          <summary>Is the microphone always on?</summary>
+          <p>Only while “Hey Jarvis” is switched on, so it can hear the wake phrase. macOS shows its orange microphone dot while it listens. Audio is processed on your Mac and nothing is typed until you say the wake phrase. Switch the wake phrase off and the mic is used only while you hold the key.</p>
+        </details>
+        <details>
+          <summary>Which languages does it support?</summary>
+          <p>English (US, UK, India, Australia and Canada) plus Spanish, French, German, Italian, Portuguese, Japanese, Korean and Chinese, wherever Apple's on-device dictation supports your language.</p>
+        </details>
+        <details>
+          <summary>What permissions does it ask for, and why?</summary>
+          <p>Microphone, to hear you. Speech Recognition, to turn speech into text on your Mac. Accessibility, to type into other apps and notice your shortcut key. The setup guide explains each one as you go.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis</a>
+    <span>© 2026 Jarvis. Speech recognition by Apple, on-device.</span>
+  </div>
+</footer>
+
+<script>
+// Paste the download link here (for example a GitHub release page) to turn on the Download button.
+const DOWNLOAD_URL = "https://github.com/Sai-Preetham007/jarvis/releases/latest/download/Jarvis.dmg";
+
+(function () {
+  const btn = document.getElementById("buyBtn");
+  const note = document.getElementById("buyNote");
+  if (DOWNLOAD_URL) {
+    document.querySelectorAll("[data-buy]").forEach(a => { a.href = DOWNLOAD_URL; a.target = "_blank"; a.rel = "noopener"; });
+  } else {
+    btn.addEventListener("click", e => {
+      e.preventDefault();
+      note.textContent = "The download link isn't live yet. Check back soon.";
+    });
+  }
+})();
+
+// Hero demo: words stream in, one guess corrects itself, then "Thanks Jarvis".
+(function () {
+  const msg = document.getElementById("msg");
+  const pill = document.getElementById("pillText");
+  const bars = Array.from(document.querySelectorAll("#bars b"));
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  // Each step: [final text so far, volatile tail being guessed]
+  const steps = [
+    ["", "Quick"], ["", "Quick update,"], ["Quick update:", " the bill"], ["Quick update:", " the bill is"],
+    ["Quick update: the build is", " ready"], ["Quick update: the build is ready", " and the"],
+    ["Quick update: the build is ready and the", " release"], ["Quick update: the build is ready and the release notes", " are in the"],
+    ["Quick update: the build is ready and the release notes are in the shared folder.", ""],
+    ["Quick update: the build is ready and the release notes are in the shared folder.", " Let's ship"],
+    ["Quick update: the build is ready and the release notes are in the shared folder. Let's ship on Friday.", ""],
+  ];
+  const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const caret = '<span class="caret" aria-hidden="true"></span>';
+  let talking = false;
+  let visible = true;
+  const demo = document.querySelector(".demo");
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(demo);
+  }
+  const running = () => visible && !document.hidden;
+
+  function render(fin, vol) {
+    msg.innerHTML = esc(fin) + (vol ? '<span class="vol">' + esc(vol) + "</span>" : "") + caret;
+  }
+  function wiggle() {
+    bars.forEach((b, i) => {
+      const w = [0.55, 0.85, 1, 0.75, 0.5][i];
+      b.style.height = talking ? Math.max(5, Math.round((0.35 + Math.random() * 0.65) * w * 22)) + "px" : "5px";
+    });
+  }
+  setInterval(() => { if (running()) wiggle(); }, 110);
+
+  // Waits that hold still while the demo can't be seen.
+  const wait = async ms => {
+    await new Promise(r => setTimeout(r, ms));
+    while (!running()) await new Promise(r => setTimeout(r, 400));
+  };
+  async function loop() {
+    for (;;) {
+      await wait(2200);
+      talking = true; pill.textContent = "Listening…"; render("", "");
+      for (const [fin, vol] of steps) {
+        render(fin, vol);
+        pill.textContent = (fin + vol).trim() || "Listening…";
+        await wait(vol ? 520 : 700);
+      }
+      pill.textContent = "“Thanks Jarvis”";
+      await wait(900);
+      talking = false; pill.textContent = "Done. Your message is ready to send.";
+      await wait(2600);
+      pill.textContent = "Listening…";
+    }
+  }
+  loop();
+})();
+</script>

@@ -9,7 +9,7 @@ Code's voice dictation, but in every app, with no subscription, account, API key
 ## Download
 
 **[⬇ Download Jarvis for Mac (free)](https://github.com/Sai-Preetham007/jarvis/releases/latest/download/Jarvis.dmg)**
-· Version 1.0 · 40 MB · [Release notes](https://github.com/Sai-Preetham007/jarvis/releases/latest)
+· Version 1.0 · 40 MB · [Release notes](https://github.com/Sai-Preetham007/jarvis/releases/latest) · [Website](https://sai-preetham007.github.io/jarvis/)
 
 Requires a Mac with Apple silicon (M1 or later) and macOS 26 or later.
 

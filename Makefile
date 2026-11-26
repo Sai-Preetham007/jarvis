@@ -7,7 +7,7 @@ SIGN_ID    := $(shell security find-certificate -c "$(CERT_NAME)" >/dev/null 2>&
 
 VOICE_MODEL := vendor/models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx
 
-.PHONY: build app test run install uninstall cert clean voiceid icon dmg
+.PHONY: build app test run install uninstall cert clean voiceid icon dmg site
 
 build: app
 
@@ -41,6 +41,10 @@ dmg: app
 	cp "Resources/dmg/How to open Jarvis.txt" build/dmg/
 	hdiutil create -volname Jarvis -srcfolder build/dmg -ov -format UDZO build/Jarvis.dmg
 	@shasum -a 256 build/Jarvis.dmg
+
+# Website (website/page.html) → docs/ for GitHub Pages.
+site:
+	python3 scripts/build-site.py
 
 test:
 	swift run JarvisCoreChecks
