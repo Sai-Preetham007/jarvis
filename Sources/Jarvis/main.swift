@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settingsWindow: NSWindow?
     private var welcomeWindow: OnboardingWindow?
     private var toggleItem: NSMenuItem!
+    private var alwaysListenItem: NSMenuItem!
     private var bag = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -67,6 +68,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         toggleItem = NSMenuItem(title: "Start Dictation", action: #selector(toggle), keyEquivalent: "")
         toggleItem.target = self
         menu.addItem(toggleItem)
+        alwaysListenItem = NSMenuItem(title: "Always Listen for “Hey Jarvis”", action: #selector(toggleAlwaysListen), keyEquivalent: "")
+        alwaysListenItem.target = self
+        menu.addItem(alwaysListenItem)
         menu.addItem(.separator())
         let s = NSMenuItem(title: "Settings…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
         s.target = self
@@ -82,7 +86,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
     }
 
+    @objc private func toggleAlwaysListen() {
+        settings.wakeWord.toggle()
+        controller.wakeWordSettingChanged()
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
+        alwaysListenItem.state = settings.wakeWord ? .on : .off
         controller.restartHotkeyMonitor()
         let hint = controller.hotkeyActive
             ? "Hold \(settings.hotkey.title) to talk · tap to toggle" + (settings.wakeWord ? " · or say “Hey Jarvis”" : "")

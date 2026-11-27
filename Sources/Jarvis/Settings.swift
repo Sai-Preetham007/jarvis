@@ -25,6 +25,7 @@ final class AppSettings: ObservableObject {
     @Published var playSounds: Bool { didSet { d.set(playSounds, forKey: "playSounds") } }
     @Published var showOverlay: Bool { didSet { d.set(showOverlay, forKey: "showOverlay") } }
     /// Listen for "Hey Jarvis" to start dictation hands-free (keeps the mic on).
+    /// Off by default: the mic stays closed until you press the hotkey.
     @Published var wakeWord: Bool { didSet { d.set(wakeWord, forKey: "wakeWord") } }
     /// After "Hey Jarvis", stop once you've been quiet this long.
     @Published var silenceSeconds: Double { didSet { d.set(silenceSeconds, forKey: "silenceSeconds") } }
@@ -51,7 +52,7 @@ final class AppSettings: ObservableObject {
         localeID = String((d.string(forKey: "localeID") ?? Locale.current.identifier).split(separator: "@").first ?? "en_US")
         playSounds = d.object(forKey: "playSounds") as? Bool ?? true
         showOverlay = d.object(forKey: "showOverlay") as? Bool ?? true
-        wakeWord = d.object(forKey: "wakeWord") as? Bool ?? true
+        wakeWord = d.object(forKey: "wakeWord") as? Bool ?? false
         silenceSeconds = d.object(forKey: "silenceSeconds") as? Double ?? 3
         voiceLock = d.object(forKey: "voiceLock") as? Bool ?? true
         voiceStrictness = VoiceStrictness(rawValue: d.string(forKey: "voiceStrictness") ?? "") ?? .balanced

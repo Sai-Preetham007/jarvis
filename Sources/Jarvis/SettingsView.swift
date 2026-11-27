@@ -95,12 +95,12 @@ struct SettingsView: View {
     private var voice: some View {
         Form {
             Section {
-                Toggle("Start dictation by saying “Hey Jarvis”", isOn: $settings.wakeWord)
+                Toggle("Always listen for “Hey Jarvis”", isOn: $settings.wakeWord)
                 Picker("Stop after silence", selection: $settings.silenceSeconds) {
                     ForEach([2.0, 3.0, 5.0, 8.0, 12.0], id: \.self) { Text("\(Int($0)) seconds").tag($0) }
                 }
                 .disabled(!settings.wakeWord)
-                Text("Say “Hey Jarvis”, then speak. Say “Stop Jarvis” or “Thanks Jarvis” to finish; those words aren't typed. The mic stays on to listen, but audio never leaves this Mac.")
+                Text("Say “Hey Jarvis”, then speak. Say “Stop Jarvis” or “Thanks Jarvis” to finish; those words aren't typed. While this is on, the mic stays open to listen (audio never leaves this Mac). When off, the mic stays closed until you press the hotkey.")
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("Wake word") }
 
