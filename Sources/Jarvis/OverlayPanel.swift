@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import SwiftUI
 
 /// The floating "listening" pill near the bottom of the screen. It never takes focus,
@@ -38,12 +39,13 @@ private struct OverlayView: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            ZStack {
-                Circle().fill(Brand.accent.opacity(0.18))
+            HStack(spacing: 10) {
+                AnimatedLogo(playing: controller.state != .idle)
+                    .frame(width: 38, height: 38)
+                    .shadow(color: Brand.lavender.opacity(0.45), radius: 6)
                 LevelBars(level: controller.level, active: controller.state == .listening)
                     .frame(width: 26, height: 20)
             }
-            .frame(width: 38, height: 38)
             Text(caption)
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(controller.transcript.text.isEmpty ? .white.opacity(0.6) : .white)
@@ -93,5 +95,41 @@ private struct LevelBars: View {
             }
         }
         .animation(.easeOut(duration: 0.08), value: level)
+    }
+}
+
+/// The animated Jarvis logo: Resources/LogoLoop.webp, the same transparent loop the
+/// website uses, decoded once at overlay size.
+enum LogoLoop {
+    static let fps = 30.0
+    static let frames: [CGImage] = {
+        guard let url = Bundle.main.url(forResource: "LogoLoop", withExtension: "webp"),
+              let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return [] }
+        let opts: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: 112, // 38 pt on a 2x/3x display
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        return (0..<CGImageSourceGetCount(src)).compactMap {
+            CGImageSourceCreateThumbnailAtIndex(src, $0, opts as CFDictionary)
+        }
+    }()
+}
+
+/// Plays the logo loop while `playing`; otherwise (and under Reduce Motion) shows the first frame.
+private struct AnimatedLogo: View {
+    var playing: Bool
+    private var animate: Bool { playing && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    var body: some View {
+        let frames = LogoLoop.frames
+        if frames.isEmpty {
+            Image(nsImage: NSApp.applicationIconImage).resizable()
+        } else {
+            TimelineView(.animation(minimumInterval: 1 / LogoLoop.fps, paused: !animate)) { ctx in
+                let i = animate ? Int(ctx.date.timeIntervalSinceReferenceDate * LogoLoop.fps) % frames.count : 0
+                Image(decorative: frames[i], scale: 1).resizable().interpolation(.high)
+            }
+        }
     }
 }

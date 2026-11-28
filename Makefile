@@ -23,6 +23,7 @@ app: voiceid
 	cp Resources/Info.plist $(APP)/Contents/Info.plist
 	cp $(VOICE_MODEL) $(APP)/Contents/Resources/voiceid.onnx
 	cp Resources/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
+	cp Resources/LogoLoop.webp $(APP)/Contents/Resources/LogoLoop.webp
 	cp vendor/sherpa/lib/libsherpa-onnx-c-api.dylib vendor/sherpa/lib/libonnxruntime.dylib $(APP)/Contents/Frameworks/
 	codesign --force --sign "$(SIGN_ID)" $(APP)/Contents/Frameworks/*.dylib
 	codesign --force --sign "$(SIGN_ID)" --identifier $(BUNDLE_ID) $(APP)
