@@ -1,4 +1,4 @@
-<p align="center"><img src="Resources/AppIcon.png" width="128" alt="Jarvis app icon"></p>
+<p align="center"><img src="website/img/logo-loop.webp" width="160" alt="Jarvis logo"></p>
 
 # Jarvis
 
@@ -121,7 +121,7 @@ the keyboard.
 
 ```sh
 make test     # unit checks for diffing / transcript / hotkey / voice logic
-make icon     # re-draw Resources/AppIcon.icns (+ AppIcon.png for the web) from scripts/make-icon.swift
+make icon     # rebuild the app icon and website icons from the Violet logo video (VIDEO=path.mp4)
 make run      # build + launch from ./build
 build/Jarvis.app/Contents/MacOS/Jarvis --transcribe-file speech.aiff   # test streaming without a mic
 build/Jarvis.app/Contents/MacOS/Jarvis --transcribe-file wake.aiff --enroll me1.aiff,me2.aiff   # + voice check
