@@ -28,9 +28,9 @@ app: voiceid
 	codesign --force --sign "$(SIGN_ID)" --identifier $(BUNDLE_ID) $(APP)
 	@echo "Built $(APP) (signed with: $(SIGN_ID))"
 
-# Re-draw the app icon (Resources/AppIcon.icns + AppIcon.png) from scripts/make-icon.swift.
+# Rebuild the app + website icons from the Violet logo video (make icon VIDEO=path.mp4).
 icon:
-	swift scripts/make-icon.swift Resources/AppIcon.icns
+	python3 scripts/make-icon-from-video.py "$(or $(VIDEO),$(HOME)/Desktop/Jarvis Logo/Jarvis Logo Violet.mp4)"
 
 # Release installer: build/Jarvis.dmg (app + Applications shortcut + install notes).
 dmg: app
