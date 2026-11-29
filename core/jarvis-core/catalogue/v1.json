@@ -1,0 +1,168 @@
+{
+  "catalogue_version": 1,
+  "status": "frozen 2026-11-29 (Phase 0 plan rev. 4.1, W3). Do not add commands here; expansion is catalogue v2 with its own fixtures.",
+  "pattern_syntax": "Words separated by spaces. {slot} is a slot, [words] are optional, everything else must match the normalised word exactly. Every pattern must match the WHOLE utterance (after allowed wrappers and fillers are removed).",
+
+  "commands": [
+    {
+      "id": "open_app",
+      "action": "OpenApp",
+      "patterns": [{ "pattern": "open {app}" }, { "pattern": "launch {app}" }, { "pattern": "start {app}" }],
+      "confirm": "never",
+      "aliases": "yes",
+      "fuzzy": "app_name_only",
+      "destructive": false
+    },
+    {
+      "id": "switch_app",
+      "action": "SwitchApp",
+      "patterns": [{ "pattern": "switch to {app}" }, { "pattern": "go to {app}" }, { "pattern": "bring up {app}" }],
+      "confirm": "never",
+      "aliases": "yes",
+      "fuzzy": "app_name_only",
+      "destructive": false
+    },
+    {
+      "id": "quit_app",
+      "action": "QuitApp",
+      "patterns": [{ "pattern": "quit {app}" }, { "pattern": "close {app}" }],
+      "confirm": "always",
+      "aliases": "exact_only",
+      "fuzzy": "no",
+      "destructive": true
+    },
+    {
+      "id": "set_volume",
+      "action": "SetVolume",
+      "patterns": [{ "pattern": "set [the] volume to {level} [percent]" }, { "pattern": "volume {level}" }],
+      "confirm": "never",
+      "aliases": "n/a",
+      "fuzzy": "no",
+      "destructive": false
+    },
+    {
+      "id": "change_volume",
+      "action": "ChangeVolume",
+      "patterns": [{ "pattern": "volume {direction}" }, { "pattern": "turn [the] volume {direction}" }],
+      "step": 10,
+      "confirm": "never",
+      "aliases": "n/a",
+      "fuzzy": "no",
+      "destructive": false
+    },
+    {
+      "id": "search_web",
+      "action": "SearchWeb",
+      "patterns": [{ "pattern": "search {provider} for {query}" }],
+      "confirm": "never",
+      "aliases": "provider_aliases",
+      "fuzzy": "no",
+      "destructive": false,
+      "note": "The query is literal (original text) and is percent-encoded into the provider's allowlisted URL template."
+    },
+    {
+      "id": "open_folder",
+      "action": "OpenFolder",
+      "patterns": [{ "pattern": "open [my] {folder} [folder]" }],
+      "confirm": "never",
+      "aliases": "yes",
+      "fuzzy": "no",
+      "destructive": false
+    },
+    {
+      "id": "run_routine",
+      "action": "RunRoutine",
+      "patterns": [{ "pattern": "start {routine}" }, { "pattern": "{routine} on" }],
+      "confirm": "if_script",
+      "aliases": "yes",
+      "fuzzy": "unless_script",
+      "destructive": "if_script"
+    },
+    {
+      "id": "type_text",
+      "action": "TypeText",
+      "patterns": [{ "pattern": "type {text}" }],
+      "confirm": "never",
+      "aliases": "n/a",
+      "fuzzy": "n/a",
+      "destructive": false,
+      "note": "The text after 'type' is literal (original text) and is never parsed for commands or guards."
+    },
+    {
+      "id": "power",
+      "action": "Power",
+      "patterns": [
+        { "pattern": "shut down [the] {device}", "kind": "ShutDown" },
+        { "pattern": "restart [the] {device}", "kind": "Restart" },
+        { "pattern": "log out", "kind": "LogOut" }
+      ],
+      "confirm": "always",
+      "aliases": "no",
+      "fuzzy": "no",
+      "destructive": true
+    }
+  ],
+
+  "overlaps": [
+    "'start {x}': if {x} is both an app and a routine, the result is Ambiguous.",
+    "'open {x}': a folder takes precedence over an app, unless an app with exactly that name exists, in which case the result is Ambiguous."
+  ],
+
+  "wrappers": {
+    "leading": [["jarvis"], ["please"], ["can", "you"], ["could", "you"], ["would", "you"]],
+    "trailing": [["please"], ["now"], ["thanks"], ["thank", "you"]],
+    "allowed_with_destructive": [["please"]],
+    "note": "Wrappers are request forms, allowed around non-destructive commands only. Destructive commands accept no wrapper except 'please'. Payload commands (search, type) strip leading wrappers only, so the payload stays literal to the end."
+  },
+
+  "fillers": ["um", "umm", "uh", "uhh", "uhm", "er", "erm", "hmm", "ah"],
+
+  "guards": {
+    "note": "Checked on the utterance outside any literal payload, in this order: negation, question, hypothetical, narrative, reported speech, compound (quoted speech is checked first, from quote marks). A hit means Unknown; most hits would fail whole-utterance matching anyway, the guard names the reason.",
+    "negation": ["don't", "dont", "do not", "not", "never", "no", "nope", "can't", "cant", "cannot", "won't", "wont", "shouldn't", "wouldn't", "didn't", "doesn't", "isn't", "without"],
+    "question_starts": ["how", "what", "what's", "whats", "why", "when", "where", "who", "which", "whether", "explain", "is", "are", "am", "was", "were", "do", "does", "did", "should", "shall", "may", "might", "will", "tell me", "can i", "could i", "can we", "could we"],
+    "question_anywhere": ["how to", "how do", "how can", "explain", "tell me how", "do you know", "should i", "can i", "do i", "is it"],
+    "reported_speech": ["said", "says", "told", "tells", "asked", "asks", "mentioned", "mention", "according", "he", "she", "they", "him", "her", "them", "someone", "somebody", "everyone", "instructor", "teacher", "professor", "friend", "mom", "dad", "boss"],
+    "hypothetical": ["if", "maybe", "perhaps", "might", "would", "could", "should", "thinking", "thought", "wondering", "wonder", "imagine", "suppose", "wish", "hope", "planning", "plan", "gonna", "going", "later", "tomorrow", "someday"],
+    "narrative": ["yesterday", "already", "opened", "closed", "quitted", "restarted", "launched", "started", "switched", "searched", "typed", "shutting", "opening", "closing", "quitting", "restarting", "launching", "starting", "switching", "searching", "typing"],
+    "compound": ["and", "then", "also", "plus", "after", "before", "while", "&"]
+  },
+
+  "app_aliases": {
+    "note": "An alias applies only when its target app is installed (in the injected app list).",
+    "Visual Studio Code": ["vs code", "vscode", "code", "visual studio"],
+    "Chrome": ["google chrome"],
+    "Google Chrome": ["chrome"],
+    "WhatsApp": ["whats app"],
+    "System Settings": ["settings", "system preferences"],
+    "Microsoft Word": ["word", "ms word"],
+    "Microsoft Excel": ["excel", "ms excel"],
+    "Microsoft PowerPoint": ["powerpoint", "power point"],
+    "Microsoft Teams": ["teams"],
+    "Terminal": ["the terminal"]
+  },
+
+  "providers": [
+    { "id": "Google", "names": ["google"], "url": "https://www.google.com/search?q={q}" },
+    { "id": "YouTube", "names": ["youtube", "you tube"], "url": "https://www.youtube.com/results?search_query={q}" },
+    { "id": "GoogleScholar", "names": ["google scholar", "scholar"], "url": "https://scholar.google.com/scholar?q={q}" },
+    { "id": "Arxiv", "names": ["arxiv", "archive"], "url": "https://arxiv.org/search/?query={q}&searchtype=all" },
+    { "id": "GitHub", "names": ["github", "git hub"], "url": "https://github.com/search?q={q}" }
+  ],
+
+  "folders": [
+    { "id": "Downloads", "names": ["downloads", "download"] },
+    { "id": "Documents", "names": ["documents", "document", "docs"] },
+    { "id": "Desktop", "names": ["desktop"] }
+  ],
+
+  "devices": ["computer", "laptop", "mac"],
+
+  "parameters": {
+    "volume_min": 0,
+    "volume_max": 100,
+    "volume_step": 10,
+    "max_query_chars": 300,
+    "max_text_chars": 2000
+  }
+}

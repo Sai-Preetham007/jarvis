@@ -6,8 +6,10 @@
 cd core
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test                                          # 39 tests
-cargo test --test golden_replay -- --nocapture      # parity summary
+cargo test                                          # 65 tests
+cargo test --test golden_replay -- --nocapture      # W2 parity summary
+cargo test --test router -- --nocapture             # W3 router summary
+cargo run -p jarvis-core --bin jarvis-route -- "He told me to shut down the laptop."   # → Unknown
 ```
 
 ## What's here
@@ -23,9 +25,48 @@ cargo test --test golden_replay -- --nocapture      # parity summary
 | `voice::cancel_phrase` | **new** | "Cancel Jarvis" / "Stop Jarvis" cancel commands and routines; never in dictation |
 | `unicode`, `icu` | — | Swift `Character` and ICU regex semantics |
 
-**Not here yet:**
-- **`jarvis-ffi`, the UniFFI wrapper:** added at the integration step, following `spikes/uniffi-swift/FINDINGS.md`.
-- **The router and the `jarvis-route` tool:** W3.
+| `commands` | **new (W3)** | typed `JarvisAction` values, plain data |
+| `router` | **new (W3)** | catalogue v1 grammar router; never executes anything |
+| `bin/jarvis-route` | **new (W3)** | command-line tool: utterances in, one JSON resolution per line out |
+
+**Not here yet:** `jarvis-ffi`, the UniFFI wrapper, is added at the integration step, following `spikes/uniffi-swift/FINDINGS.md`.
+
+## The router (W3)
+
+`Router::v1(apps, routines).resolve(utterance)` returns one of three results:
+- `Action(Resolved { command, action, requires_confirmation, destructive, matched_by })`
+- `Unknown { reason, hint }`
+- `Ambiguous { command, candidates }`
+
+**It never executes anything:** the crate has no process, filesystem-write or network code. Phase 1 wires it in after the wake phrase is stripped (`text_after_wake`), the stop phrase removed (`text_before_stop`), and cancelling checked (`is_cancel`).
+
+**How it's built:**
+- **Catalogue v1 is data** (`catalogue/v1.json`, embedded at build time): exactly the 10 frozen commands with their phrases, the confirm/alias/fuzzy rules, wrappers, fillers, guard vocabularies, app aliases, providers with allowlisted HTTPS URL templates, folders and devices. Fixtures declare `catalogue_version: 1`.
+- **Pipeline:**
+  1. normalise
+  2. drop fillers
+  3. strip request wrappers
+  4. match the **whole** utterance against each pattern
+  5. resolve slots: name → alias → restricted fuzzy
+  6. apply the guards to everything outside a literal payload, in this order: quoted speech, negation, question, hypothetical, narration, reported speech, compound
+  7. apply the destructive rule
+  8. validate parameters, settle ambiguity, encode the URL
+- **Destructive commands** (`quit_app`, `power`, a routine with a script step): exact whole-utterance match, no fuzzy matching, no wrapper except "please", always `requires_confirmation`. A question form like "Can you restart the computer?" gives `Unknown` with the hint "Say 'restart the computer'".
+- **Fuzzy matching:** app and routine names only, the same number of words, scored word by word (the weakest word decides, so "Microsoft Paint" can't reach "Microsoft PowerPoint"). The thresholds are named constants: `FUZZY_MIN_SCORE` 0.90 and `AMBIGUITY_MARGIN` 0.03.
+- **Literal payloads:** search queries and `type` text are cut from the **original** utterance, starting right after the command word, and are never parsed for commands or guards. Queries are RFC 3986 percent-encoded into the provider's URL template.
+- **Limit of the frozen grammar:** any utterance beginning with "type" is a `type {text}` command, and any "volume {number}" sets the volume. For example "type theory is fun" types "theory is fun". That's correct for catalogue v1; changing it would be a catalogue v2 decision.
+
+**W3 results:**
+
+| Check | Result |
+|---|---|
+| Positive fixtures (`tests/fixtures/v1/commands.json`) | **148/148 (100%)**, all 10 commands |
+| Negative corpus (`not_commands.json`), 11 categories | **403** unique sentences, **0** actions, **0** destructive |
+| Edge cases (`edge_cases.json`): requests vs questions, destructive exactness, validation, ambiguity | **53/53** |
+| Search URLs: allowlisted template, encoded, decodes to the query | 17/17 |
+| Fuzzy thresholds on both sides (4,409 generated misspellings) | 0 disagreements |
+| Property tests (`tests/router_props.rs`): case, punctuation, fillers, random strings, word sequences, embedded phrases | 9 properties × 512 cases, all pass |
+| Mutation test (11 router safety mistakes introduced one at a time) | all 11 caught |
 
 ## How parity is proven
 

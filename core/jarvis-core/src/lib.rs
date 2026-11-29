@@ -13,11 +13,16 @@
 //!   unlike the Rust `regex` crate, so the `\b` patterns are matched by hand;
 //! - `NSString` lengths and ranges count **UTF-16 code units**.
 
+pub mod commands;
 pub mod hotkey;
 pub mod icu;
+pub mod router;
 pub mod text;
 pub mod unicode;
 pub mod voice;
+
+pub use commands::{CommandId, Folder, JarvisAction, PowerAction, SearchProvider, VolumeDirection};
+pub use router::{MatchKind, Resolution, Resolved, Router, Routine, UnknownReason};
 
 pub use hotkey::{Action, HotkeyGesture, DEFAULT_HOLD_THRESHOLD};
 pub use text::{edit, TextEdit, Transcript};

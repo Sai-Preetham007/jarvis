@@ -1,0 +1,101 @@
+{
+  "catalogue_version": 1,
+  "description": "Frozen behaviour for catalogue v1 beyond plain positives/negatives: requests vs questions, destructive exactness, parameter validation, ambiguity and overlaps. 'expect' is one of: {\"action\": …, \"confirm\": bool}, {\"unknown\": reason}, {\"ambiguous\": [candidates]}.",
+  "default_context": {
+    "apps": ["Visual Studio Code", "Chrome", "Spotify", "Notion", "Slack", "Zoom", "Terminal"],
+    "routines": [
+      { "id": "study_mode", "name": "study mode", "aliases": [], "has_script": false },
+      { "id": "deploy_mode", "name": "deploy mode", "aliases": [], "has_script": true }
+    ]
+  },
+  "groups": [
+    {
+      "name": "requests_vs_questions (frozen table from the plan)",
+      "cases": [
+        { "text": "Can you open Spotify?", "expect": { "action": { "OpenApp": { "name": "Spotify" } }, "confirm": false } },
+        { "text": "Could you launch Chrome?", "expect": { "action": { "OpenApp": { "name": "Chrome" } }, "confirm": false } },
+        { "text": "Please open VS Code.", "expect": { "action": { "OpenApp": { "name": "Visual Studio Code" } }, "confirm": false } },
+        { "text": "Can you explain how to restart a Mac?", "expect": { "unknown": "Question" } },
+        { "text": "Should I quit this application?", "expect": { "unknown": "Question" } },
+        { "text": "Can you restart the computer?", "expect": { "unknown": "DestructiveNeedsExactPhrase", "hint": "Say 'restart the computer'" } },
+        { "text": "Please restart the computer.", "expect": { "action": { "Power": { "action": "Restart" } }, "confirm": true } }
+      ]
+    },
+    {
+      "name": "destructive_exactness",
+      "cases": [
+        { "text": "restart the computer", "expect": { "action": { "Power": { "action": "Restart" } }, "confirm": true } },
+        { "text": "restart the computer please", "expect": { "action": { "Power": { "action": "Restart" } }, "confirm": true } },
+        { "text": "could you quit Spotify", "expect": { "unknown": "DestructiveNeedsExactPhrase", "hint": "Say 'quit spotify'" } },
+        { "text": "Jarvis, shut down the computer", "expect": { "unknown": "DestructiveNeedsExactPhrase", "hint": "Say 'shut down the computer'" } },
+        { "text": "restart the computer now", "expect": { "unknown": "DestructiveNeedsExactPhrase", "hint": "Say 'restart the computer'" } },
+        { "text": "close Chrome thanks", "expect": { "unknown": "DestructiveNeedsExactPhrase", "hint": "Say 'close chrome'" } },
+        { "text": "can you start deploy mode", "expect": { "unknown": "DestructiveNeedsExactPhrase", "hint": "Say 'start deploy mode'" } },
+        { "text": "quit spotfy", "expect": { "unknown": "NoMatch" } },
+        { "text": "close chrom", "expect": { "unknown": "NoMatch" } },
+        { "text": "start deploy mod", "expect": { "unknown": "NoMatch" } },
+        { "text": "restart the computr", "expect": { "unknown": "NoMatch" } },
+        { "text": "quit vs code", "expect": { "action": { "QuitApp": { "name": "Visual Studio Code" } }, "confirm": true } },
+        { "text": "deploy mode on", "expect": { "action": { "RunRoutine": { "id": "deploy_mode" } }, "confirm": true } },
+        { "text": "start study mode", "expect": { "action": { "RunRoutine": { "id": "study_mode" } }, "confirm": false } }
+      ]
+    },
+    {
+      "name": "parameter_validation",
+      "cases": [
+        { "text": "volume 500", "expect": { "unknown": "InvalidParameter" } },
+        { "text": "set the volume to 101", "expect": { "unknown": "InvalidParameter" } },
+        { "text": "set volume to 1000 percent", "expect": { "unknown": "InvalidParameter" } },
+        { "text": "volume 99999999999999999999", "expect": { "unknown": "InvalidParameter" } },
+        { "text": "set the volume to minus five", "expect": { "unknown": "NoMatch" } },
+        { "text": "set the volume to loud", "expect": { "unknown": "NoMatch" } },
+        { "text": "volume 100", "expect": { "action": { "SetVolume": { "level": 100 } }, "confirm": false } },
+        { "text": "volume 0", "expect": { "action": { "SetVolume": { "level": 0 } }, "confirm": false } },
+        { "text": "search google for", "expect": { "unknown": "NoMatch" } },
+        { "text": "search google for ?", "expect": { "unknown": "NoMatch" } },
+        { "text": "type", "expect": { "unknown": "NoMatch" } },
+        { "text": "search google for x", "expect": { "action": { "SearchWeb": { "provider": "Google", "query": "x", "url": "https://www.google.com/search?q=x" } }, "confirm": false } }
+      ]
+    },
+    {
+      "name": "negation_question_compound",
+      "cases": [
+        { "text": "don't open Spotify", "expect": { "unknown": "Negation" } },
+        { "text": "do not restart the computer", "expect": { "unknown": "Negation" } },
+        { "text": "how do I quit Vim", "expect": { "unknown": "Question" } },
+        { "text": "He told me to shut down the laptop.", "expect": { "unknown": "ReportedSpeech" } },
+        { "text": "The instructor said, 'Open Chrome'.", "expect": { "unknown": "QuotedSpeech" } },
+        { "text": "I was thinking about quitting the application.", "expect": { "unknown": "Hypothetical" } },
+        { "text": "she closed the window", "expect": { "unknown": "Narrative" } },
+        { "text": "open Chrome and shut down", "expect": { "unknown": "Compound" } },
+        { "text": "open Chrome and Spotify", "expect": { "unknown": "Compound" } },
+        { "text": "close Spotify then restart the computer", "expect": { "unknown": "Compound" } }
+      ]
+    },
+    {
+      "name": "overlaps_and_ambiguity",
+      "context": {
+        "apps": ["Downloads", "Focus", "Figma", "Sigma", "Linear", "Lineal", "Notion", "Motion", "Spotify"],
+        "routines": [{ "id": "focus", "name": "focus", "aliases": [], "has_script": false }]
+      },
+      "cases": [
+        { "text": "open downloads", "expect": { "ambiguous": ["app Downloads", "folder Downloads"] } },
+        { "text": "open documents", "expect": { "action": { "OpenFolder": { "folder": "Documents" } }, "confirm": false } },
+        { "text": "start focus", "expect": { "ambiguous": ["app Focus", "routine focus"] } },
+        { "text": "open igma", "expect": { "ambiguous": ["Figma", "Sigma"] } },
+        { "text": "open linea", "expect": { "ambiguous": ["Linear", "Lineal"] } },
+        { "text": "open otion", "expect": { "ambiguous": ["Notion", "Motion"] } },
+        { "text": "open notion", "expect": { "action": { "OpenApp": { "name": "Notion" } }, "confirm": false } },
+        { "text": "open spotfy", "expect": { "action": { "OpenApp": { "name": "Spotify" } }, "confirm": false } }
+      ]
+    },
+    {
+      "name": "folder_beats_fuzzy_app",
+      "context": { "apps": ["Download Helper", "Desktop Pet"], "routines": [] },
+      "cases": [
+        { "text": "open downloads", "expect": { "action": { "OpenFolder": { "folder": "Downloads" } }, "confirm": false } },
+        { "text": "open desktop", "expect": { "action": { "OpenFolder": { "folder": "Desktop" } }, "confirm": false } }
+      ]
+    }
+  ]
+}
