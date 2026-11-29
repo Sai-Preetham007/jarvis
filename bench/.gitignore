@@ -1,0 +1,5 @@
+# Local only: Python environment, downloaded models, and voice recordings (never in git).
+.venv/
+models/
+audio/
+__pycache__/
