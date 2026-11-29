@@ -21,6 +21,19 @@ enum Snapshots {
         }
         let overlay = OverlayPanel(controller: controller)
         capture(overlay, dir.appendingPathComponent("overlay.png"))
+        let logo = MenuBarLogo { _ in }
+        for (name, i, rec) in [("idle", 0, false), ("active", 20, false), ("dictating", 40, true)] {
+            guard let img = logo.frame(i, recording: rec),
+                  let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 36, pixelsHigh: 36, bitsPerSample: 8,
+                                             samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { continue }
+            rep.size = img.size // 18 pt at 2x
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            img.draw(in: NSRect(origin: .zero, size: img.size))
+            NSGraphicsContext.restoreGraphicsState()
+            try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("menubar-\(name).png"))
+        }
         print("Wrote snapshots to \(dir.path)")
     }
 

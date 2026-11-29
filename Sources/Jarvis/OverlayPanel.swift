@@ -102,18 +102,21 @@ private struct LevelBars: View {
 /// website uses, decoded once at overlay size.
 enum LogoLoop {
     static let fps = 30.0
-    static let frames: [CGImage] = {
+    static let frames = load(maxPixelSize: 112) // 38 pt on a 2x/3x display
+
+    /// Every `step`-th frame of the loop, scaled down to `maxPixelSize`.
+    static func load(maxPixelSize: Int, step: Int = 1) -> [CGImage] {
         guard let url = Bundle.main.url(forResource: "LogoLoop", withExtension: "webp"),
               let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return [] }
         let opts: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: 112, // 38 pt on a 2x/3x display
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
             kCGImageSourceShouldCacheImmediately: true,
         ]
-        return (0..<CGImageSourceGetCount(src)).compactMap {
+        return stride(from: 0, to: CGImageSourceGetCount(src), by: step).compactMap {
             CGImageSourceCreateThumbnailAtIndex(src, $0, opts as CFDictionary)
         }
-    }()
+    }
 }
 
 /// Plays the logo loop while `playing`; otherwise (and under Reduce Motion) shows the first frame.

@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var toggleItem: NSMenuItem!
     private var alwaysListenItem: NSMenuItem!
     private var bag = Set<AnyCancellable>()
+    private lazy var menuBarLogo = MenuBarLogo { [weak self] image in self?.statusItem.button?.image = image }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
@@ -103,14 +104,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func render(_ state: DictationController.State) {
         // Use the `state` passed in: @Published fires before the property changes.
         let active = state == .starting || state == .listening || state == .finishing
-        let symbol = active ? "mic.fill" : (state == .armed ? "waveform" : "mic")
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Jarvis")
-        if active {
-            let config = NSImage.SymbolConfiguration(paletteColors: [.systemRed])
-            statusItem.button?.image = image?.withSymbolConfiguration(config)
+        if menuBarLogo.isAvailable {
+            // The 3D logo: still when idle, animated while listening for "Hey Jarvis"
+            // or dictating, with a green dot while dictating.
+            menuBarLogo.update(animating: active || state == .armed, recording: active)
         } else {
-            image?.isTemplate = true
-            statusItem.button?.image = image
+            let symbol = active ? "mic.fill" : (state == .armed ? "waveform" : "mic")
+            let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Jarvis")
+            if active {
+                let config = NSImage.SymbolConfiguration(paletteColors: [.systemRed])
+                statusItem.button?.image = image?.withSymbolConfiguration(config)
+            } else {
+                image?.isTemplate = true
+                statusItem.button?.image = image
+            }
         }
         toggleItem?.title = active ? "Stop Dictation" : "Start Dictation"
 
@@ -341,4 +348,71 @@ MainActor.assumeIsolated {
     let delegate = AppDelegate()
     app.delegate = delegate
     app.run()
+}
+
+/// The animated logo in the menu bar. Frames are drawn once (18 pt, plus a copy with a
+/// green "dictating" dot) and swapped on a 15 fps timer only while animating.
+@MainActor
+final class MenuBarLogo {
+    private static let fps = 15.0
+    private let plain: [NSImage]
+    private let dotted: [NSImage]
+    private let show: (NSImage) -> Void
+    private var timer: Timer?
+    private var index = 0
+    private var recording = false
+
+    var isAvailable: Bool { !plain.isEmpty }
+
+    init(show: @escaping (NSImage) -> Void) {
+        self.show = show
+        let size = NSSize(width: 18, height: 18)
+        let frames = LogoLoop.load(maxPixelSize: 54, step: 2) // 30 fps loop -> 15 fps
+        plain = frames.map { NSImage(cgImage: $0, size: size) }
+        dotted = frames.map { cg in
+            NSImage(size: size, flipped: false) { rect in
+                NSImage(cgImage: cg, size: size).draw(in: rect)
+                let dot = NSRect(x: rect.maxX - 7.5, y: rect.minY, width: 7.5, height: 7.5)
+                NSColor(Brand.success).setFill()
+                NSBezierPath(ovalIn: dot).fill()
+                return true
+            }
+        }
+        plain.forEach { $0.accessibilityDescription = "Jarvis" }
+        dotted.forEach { $0.accessibilityDescription = "Jarvis, dictating" }
+    }
+
+    func update(animating: Bool, recording: Bool) {
+        self.recording = recording
+        let animate = animating && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if animate {
+            if timer == nil {
+                let t = Timer(timeInterval: 1 / Self.fps, repeats: true) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.advance() }
+                }
+                RunLoop.main.add(t, forMode: .common) // keeps going while the menu is open
+                timer = t
+            }
+        } else {
+            timer?.invalidate()
+            timer = nil
+            index = 0
+        }
+        draw()
+    }
+
+    private func advance() {
+        index = (index + 1) % plain.count
+        draw()
+    }
+
+    private func draw() {
+        show((recording ? dotted : plain)[index])
+    }
+
+    /// For `--snapshot`: one frame, plain or with the dictating dot.
+    func frame(_ i: Int, recording: Bool) -> NSImage? {
+        let list = recording ? dotted : plain
+        return list.isEmpty ? nil : list[i % list.count]
+    }
 }
