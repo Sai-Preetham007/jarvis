@@ -23,7 +23,7 @@ Everything below was run in this folder; nothing in the Jarvis app was changed.
 | Swift language mode **v6** | ✔ **generated bindings compile with zero warnings** |
 | Static linking: `otool -L` on the release binary | ✔ only system libraries; no Rust dylib |
 | `make clean && make run` regenerates everything from sources | ✔ |
-| Fresh clone of the committed sources builds and passes | see "Fresh-clone test" below |
+| Fresh clone of the committed sources builds and passes | ✔ (commit `28187c5`, see `fresh-clone.txt`) |
 
 ## The exact integration path
 
@@ -107,4 +107,7 @@ After this folder was committed on branch `phase0`:
 ```bash
 git clone --branch phase0 <repo> "$TMPDIR/jarvis-fresh" && make -C "$TMPDIR/jarvis-fresh/spikes/uniffi-swift" run
 ```
-Result: see the commit message, and `fresh-clone.txt` next to this file.
+**Result: ✔.** The clone holds only the committed sources: no `target/`, no `.build/`, no generated bindings. `make run` rebuilt the Rust library, generated the bindings, built the Swift package and passed all checks (shapes 11/11, concurrency 240,005/240,005). The output is in [`fresh-clone.txt`](fresh-clone.txt).
+
+## Gate decision
+**W1 passes, so W2 (the Rust port) may start.** The integration path to reuse is in sections 1–6 above: a static library, `uniffi-bindgen-swift` reading it directly, a `.systemLibrary` target, and bindings regenerated rather than committed.
