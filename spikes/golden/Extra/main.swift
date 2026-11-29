@@ -204,4 +204,81 @@ for (quiet, loud, after, level, noise, rate, pad) in trimCases {
     let s = signal(quiet, loud, after, level: level, noise: noise)
     if let pad { _ = VoiceMatch.trimSilence(s, sampleRate: rate, pad: pad) } else { _ = VoiceMatch.trimSilence(s, sampleRate: rate) }
 }
+
+// MARK: Added after mutation testing (gaps the first recording didn't pin down)
+
+// 1. ICU `\s` is [\t\n\f\r\p{Z}]: U+000B and U+0085 are NOT spaces to ICU, while
+//    U+00A0, U+2009, U+2028 and U+3000 are. Use each as the separator.
+let separators = ["\u{000B}", "\u{0085}", "\u{000C}", "\u{00A0}", "\u{2009}", "\u{2028}", "\u{3000}", "\u{200B}", "\r\n"]
+for sep in separators {
+    for text in ["hey\(sep)jarvis\(sep)open notes", "so\(sep)hey jarvis\(sep)", "hey jarvis,\(sep)go"] {
+        _ = WakePhrase.contains(text)
+        _ = WakePhrase.count(in: text)
+        _ = WakePhrase.textAfterWake(in: text)
+        _ = WakePhrase.tail(text)
+    }
+    for text in ["Buy milk stop\(sep)jarvis", "Buy milk\(sep)stop jarvis\(sep)", "Send it thank\(sep)you jarvis", "ok\(sep)stop jarvis"] {
+        _ = StopPhrase.textBeforeStop(in: text)
+    }
+    var t = Transcript()
+    t.apply("Hi", isFinal: true)
+    t.apply("\(sep)there", isFinal: true)
+    _ = t.text
+    _ = WakePhrase.timeRange(in: [w("so\(sep)hey jarvis\(sep)go", 0, 2)])
+}
+
+// 2. ICU `\b` ignores combining marks; a mark right next to the phrase tests how
+//    word boundaries are decided.
+for text in ["\u{301}hey jarvis go", "a\u{301}hey jarvis go", "e\u{301} hey jarvis go", "hey\u{301} jarvis go",
+             "hey jarvis\u{301} go", "hey jarvi\u{301}s go", "x\u{301}hey\u{301} jarvis\u{301}", "hey jarvis\u{301}"] {
+    _ = WakePhrase.contains(text)
+    _ = WakePhrase.count(in: text)
+    _ = WakePhrase.textAfterWake(in: text)
+}
+for text in ["\u{301}stop jarvis", "x\u{301}stop jarvis", "buy milk stop jarvis\u{301}", "buy milk stop\u{301} jarvis",
+             "buy milk e\u{301} stop jarvis", "thanks jarvis\u{301}."] {
+    _ = StopPhrase.textBeforeStop(in: text)
+}
+
+// 3. trimSilence near its thresholds: slow ramps up and down, so the frames that
+//    cross `max(floor * 3, peak * 0.12)` decide the cut. Several floors and peaks.
+func ramp(_ quiet: Int, _ up: Int, _ hold: Int, _ down: Int, peak: Float, noise: Float) -> [Float] {
+    let q = (0..<quiet).map { _ in Float(rng.unit() * 2 - 1) * noise }
+    let u = (0..<up).map { i in Float(sin(Double(i) * 0.3)) * peak * Float(i) / Float(up) }
+    let h = (0..<hold).map { i in Float(sin(Double(i) * 0.3)) * peak }
+    let d = (0..<down).map { i in Float(sin(Double(i) * 0.3)) * peak * Float(down - i) / Float(down) }
+    let a = (0..<quiet).map { _ in Float(rng.unit() * 2 - 1) * noise }
+    return q + u + h + d + a
+}
+let rampCases: [(Int, Int, Int, Int, Float, Float, Double, Double?)] = [
+    (1600, 3200, 1600, 3200, 0.5, 0.001, 16_000, 0.0),
+    (1600, 3200, 1600, 3200, 0.5, 0.001, 16_000, nil),
+    (1600, 6400, 0, 6400, 0.3, 0.002, 16_000, 0.0),
+    (800, 2400, 800, 4800, 0.8, 0.0005, 16_000, 0.01),
+    (1600, 3200, 1600, 3200, 0.05, 0.004, 16_000, 0.0),   // floor * 3 decides
+    (1600, 3200, 1600, 3200, 0.02, 0.003, 16_000, 0.0),   // floor * 3 vs peak * 0.12, close
+    (4800, 9600, 4800, 9600, 0.5, 0.001, 48_000, 0.0),
+    (800, 1600, 800, 1600, 0.4, 0.001, 8_000, 0.0),
+]
+for (quiet, up, hold, down, peak, noise, rate, pad) in rampCases {
+    let s = ramp(quiet, up, hold, down, peak: peak, noise: noise)
+    if let pad { _ = VoiceMatch.trimSilence(s, sampleRate: rate, pad: pad) } else { _ = VoiceMatch.trimSilence(s, sampleRate: rate) }
+}
+
+// 4. The noise-floor percentile (`sorted[count / 10]`): frames with exact, stepped
+//    levels (±level alternating, so each frame's RMS is exactly `level`), where the
+//    10th-percentile frame and its neighbours differ, and a speech frame sits
+//    between the thresholds they produce.
+func steppedFrames(_ levels: [Float], frame: Int) -> [Float] {
+    levels.flatMap { level in (0..<frame).map { i in i % 2 == 0 ? level : -level } }
+}
+for frameCount in [45, 90, 120] {
+    let noiseFrames = frameCount - 10
+    let noise = (0..<noiseFrames).map { k in Float(0.002) + Float(k) * 0.0005 / Float(noiseFrames / 35 + 1) }
+    let speech: [Float] = [0.0125, 0.013, 0.0133, 0.02, 0.05, 0.05, 0.02, 0.0133, 0.013, 0.0125]
+    for pad in [0.0, 0.005] {
+        _ = VoiceMatch.trimSilence(steppedFrames(noise + speech, frame: 320), sampleRate: 16_000, pad: pad)
+        _ = VoiceMatch.trimSilence(steppedFrames(Array(noise.prefix(noiseFrames / 2)) + speech + Array(noise.suffix(noiseFrames / 2)), frame: 320), sampleRate: 16_000, pad: pad)
+    }
+}
 print("extra trace written")

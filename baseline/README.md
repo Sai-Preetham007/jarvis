@@ -9,9 +9,9 @@ This records how Jarvis 1.1 behaves **before** any Phase 0 code touches it. Ever
 | App build (`make app`) | bundle 63 MB: binary 1.6 MB, ONNX Runtime 27.4 MB, voice-ID model 28.2 MB, sherpa C API 4.1 MB | [build.md](build.md) |
 | UI screenshots (`--snapshot --fresh`) | 13 images: welcome pages, settings tabs, overlay, menu-bar icon frames | [snapshots.sha256](snapshots.sha256) (PNGs kept local) |
 | Golden recording of the unchanged tests | 75 `expect` lines → **79 assertion events, all true**, each linked to its calls; 103 calls on 8 stateful instances | `core/jarvis-core/tests/golden/checks.*` |
-| Extra generated cases | 4,643 recorded calls, deterministic (byte-identical across runs) | `core/jarvis-core/tests/golden/extra.trace.jsonl` |
+| Extra generated cases | 4,882 recorded calls, deterministic (byte-identical across runs). 4,643 in W0, plus 239 appended in W2 after mutation testing; the first 4,643 are unchanged. | `core/jarvis-core/tests/golden/extra.trace.jsonl` |
 | Idle resources, installed 1.1, **wake word off** (5 min, `bench/tools/procmon.py`) | see below | [idle-wake-off.json](idle-wake-off.json) |
-| Idle resources, installed 1.1, **wake word on** | **not measured yet**: needs the owner to turn on "Always Listen" (it opens the microphone) | — |
+| Idle resources, installed 1.1, **wake word on** | **Waived by the owner (2026-11-30).** Not measured, and the "Always Listen for 'Hey Jarvis'" setting was not enabled or changed. | — |
 
 ## Idle resources, wake word off (the user's normal setting)
 
@@ -25,3 +25,9 @@ Process: the installed `/Applications/Jarvis.app` (pid 35644, a single process w
 | CPU, % of all 10 cores: mean | 0.003% |
 
 With the wake word off, the microphone is closed and Jarvis 1.1 is effectively free at idle. That's the reference the new command features must not make worse when commands aren't in use.
+
+## Waived measurement
+
+**Idle resources with the wake word on** were explicitly **waived by the owner** on 2026-11-30.
+- **Why it wasn't taken:** measuring it would have meant turning on "Always Listen for 'Hey Jarvis'" in the owner's installed app, which keeps the microphone open. The setting was **not enabled or changed** (it stays off).
+- **What this means:** there's no 1.1 reference for wake-word-on idle cost. The W5 idle-CPU figure for the new wake pipeline (VAD + keyword spotting) is judged against its own ≤ 2% bar, not against a 1.1 number.

@@ -23,7 +23,13 @@ make clean      # remove build outputs (never sources or traces)
    - **Links:** each assertion is linked to the calls inside it, the calls since the previous assertion, and the full history of every stateful instance it touched.
    - **Same function:** linked calls must come from the same test function.
    - **Output:** the mapping is written to `checks.coverage.json`.
-6. **`Extra/main.swift`:** about 4,600 deterministic extra calls through the same stand-in. They cover emoji, combining accents, canonical equivalence, CJK, mis-heard wake phrases, gesture sequences, the `timeRange` UTF-16 cases (characters outside the basic plane before, inside and after the name) and `trimSilence` edges. This is **extra coverage, not a substitute** for the recorded test run.
+6. **`Extra/main.swift`:** **4,882** deterministic extra calls through the same stand-in. This is **extra coverage, not a substitute** for the recorded test run.
+   - **First recording (4,643 calls):** emoji, combining accents, canonical equivalence, CJK, mis-heard wake phrases, gesture sequences, the `timeRange` UTF-16 cases (characters outside the basic plane before, inside and after the name), and `trimSilence` edges.
+   - **Added after W2 mutation testing (239 calls, appended, so the first 4,643 are unchanged):**
+     - ICU whitespace separators (U+000B, U+0085, U+00A0, U+2009, U+2028, U+3000, U+200B, CRLF)
+     - combining marks next to `\b`
+     - `trimSilence` threshold ramps
+     - stepped noise floors
 
 ## Outputs (committed; the Rust port's reference)
 
@@ -45,6 +51,10 @@ All in `core/jarvis-core/tests/golden/`:
 - **`null` arguments** mean the API's default was used (for example `occurrence`, `words`, `window`, `pad`, `holdThreshold`), so a port must reproduce the same default.
 - **Floats** use Swift's shortest round-trip form, exact for `Float` and `Double`.
 
-## Finding recorded here
+## Findings recorded here
+
+**ICU behaviour that differs from what was assumed** (from the added cases; details in `core/README.md`):
+- **`\s`:** ICU's `\s` is Unicode White_Space, including U+000B and U+0085.
+- **`\b`:** ICU's `\b` skips combining marks and format characters such as U+200B, unlike the Rust `regex` crate's.
 
 For interim one-run `timeRange` results, the Swift code places the name by **UTF-16** position. In the extra trace, a UTF-16 formula reproduces **48/48** recorded results; a character-count formula reproduces only **24/48** (the other 24 contain emoji or characters outside the basic plane). The Rust port must compute that fraction in UTF-16 code units.
