@@ -1,3 +1,7 @@
-# Pinned for reproducibility (CPython 3.13). More packages (sherpa-onnx, jiwer, numpy,
-# soundfile) are added and pinned in W4/W5.
+# Pinned for reproducibility. Interpreter: CPython 3.13 on both Mac and Windows.
+# sherpa-onnx 2.0.3 wheel SHA-256 values are recorded in bench/models.md.
+sherpa-onnx==2.0.3
+sherpa-onnx-core==2.0.3
+numpy==2.5.5
+sentencepiece==0.2.3
 psutil==7.1.3
