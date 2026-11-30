@@ -489,9 +489,17 @@ def main():
     dict_res = dictation(rows, refs, {**{m: {i: o["text"] for i, o in hyps1[m].items()} for m in ASR_MODELS},
                                       **({"apple": apple} if apple else {})})
 
+    # Informational (amendment A5): the paired ratio within each dictation source.
+    by_source_ratio = {}
+    for src in ("Svarah", "EdAcc"):
+        sub = [r for r in rows if not (r["set"] == "dictation" and r["source"].split(" +")[0] != src)]
+        dsub = dictation(sub, refs, {**{m: {i: o["text"] for i, o in hyps1[m].items()} for m in ASR_MODELS},
+                                     **({"apple": apple} if apple else {})})
+        by_source_ratio[src] = {m: wer_ratio(dsub, m) for m in ASR_MODELS}
     results = {"schema": SCHEMA, "date": args.date, "machine": preflight["machine"], "python": preflight["python"],
                "frozen_runtime": lock, "effective_config_equals_c": preflight["effective_config_equals_c"],
-               "machine_state_at_preflight": preflight["state"], "models": {}, "thresholds": []}
+               "machine_state_at_preflight": preflight["state"], "models": {}, "thresholds": [],
+               "wer_ratio_vs_apple_by_source_informational": by_source_ratio}
 
     # dataset counts
     counts = defaultdict(lambda: {"items": 0, "hours": 0.0, "speakers": set(), "accent_groups": set()})
@@ -701,6 +709,12 @@ def write_report(results, path):
     for sname, d in systems.items():
         for noise, v in d.items():
             L.append(f"| {sname} | {noise} | {fmt(v['wer'], True)} | {fmt(v['ci95_speaker_bootstrap'], True)} | {v['speakers']} | {v['ref_words']} |")
+    L += ["", "Paired WER ratio vs Apple **within each source** (informational, amendment A5; the frozen verdict uses the pooled ratio):", "",
+          "| Source | Model | Ratio | 95% CI | One-sided upper | Speakers |", "|---|---|---|---|---|---|"]
+    for src, per in results.get("wer_ratio_vs_apple_by_source_informational", {}).items():
+        for m, x in per.items():
+            if x:
+                L.append(f"| {src} | {m} | {x['ratio']} | {fmt(x['ci95'])} | {x['upper95_one_sided']} | {x['speakers']} |")
     L += ["", "### WER by accent group (clean)", "", "| System | Accent group | WER | Speakers | Words |", "|---|---|---|---|---|"]
     for sname, d in systems.items():
         for g, v in (d.get("clean") or {}).get("by", {}).get("accent_group", {}).items():

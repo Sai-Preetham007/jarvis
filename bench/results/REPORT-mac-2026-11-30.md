@@ -108,6 +108,15 @@ Router-only accuracy (reference text): spoken prompt list 100.0% (136/136); W3 f
 | nemotron-0.6b-160ms-int8 | clean | 17.7% | 14.2%–21.2% | 120 | 15244 |
 | apple (en_IN) | clean | 23.3% | 14.4%–32.2% | 120 | 15244 |
 
+Paired WER ratio vs Apple **within each source** (informational, amendment A5; the frozen verdict uses the pooled ratio):
+
+| Source | Model | Ratio | 95% CI | One-sided upper | Speakers |
+|---|---|---|---|---|---|
+| Svarah | zipformer-en-20m | 2.797 | 2.54–3.1 | 3.0466 | 115 |
+| Svarah | nemotron-0.6b-160ms-int8 | 1.2601 | 1.13–1.42 | 1.3897 | 115 |
+| EdAcc | zipformer-en-20m | 1.1718 | 0.924–1.69 | 1.6206 | 5 |
+| EdAcc | nemotron-0.6b-160ms-int8 | 0.4836 | 0.417–0.584 | 0.5637 | 5 |
+
 ### WER by accent group (clean)
 
 | System | Accent group | WER | Speakers | Words |

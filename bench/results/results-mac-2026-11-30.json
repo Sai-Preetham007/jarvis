@@ -3608,6 +3608,48 @@
    "note": "NOT MEASURED ON REAL SPEECH"
   }
  ],
+ "wer_ratio_vs_apple_by_source_informational": {
+  "Svarah": {
+   "zipformer-en-20m": {
+    "ratio": 2.797,
+    "speakers": 115,
+    "ci95": [
+     2.5438,
+     3.0993
+    ],
+    "upper95_one_sided": 3.0466
+   },
+   "nemotron-0.6b-160ms-int8": {
+    "ratio": 1.2601,
+    "speakers": 115,
+    "ci95": [
+     1.1267,
+     1.4159
+    ],
+    "upper95_one_sided": 1.3897
+   }
+  },
+  "EdAcc": {
+   "zipformer-en-20m": {
+    "ratio": 1.1718,
+    "speakers": 5,
+    "ci95": [
+     0.9237,
+     1.6879
+    ],
+    "upper95_one_sided": 1.6206
+   },
+   "nemotron-0.6b-160ms-int8": {
+    "ratio": 0.4836,
+    "speakers": 5,
+    "ci95": [
+     0.4174,
+     0.5835
+    ],
+    "upper95_one_sided": 0.5637
+   }
+  }
+ },
  "dataset": {
   "commands|macOS say": {
    "items": 1088,
