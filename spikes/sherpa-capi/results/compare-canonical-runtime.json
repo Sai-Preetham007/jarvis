@@ -65,6 +65,72 @@
    "Python: ✔ libonnxruntime.dylib sha256 = lock"
   ]
  },
+ "kws-gigaspeech-3.3m-op": {
+  "ok": true,
+  "checks": {
+   "effective_config_identical": true,
+   "version_identical": true,
+   "clip_count": true,
+   "pcm_identical": true,
+   "results_identical": true,
+   "c_loaded_frozen_runtime": true,
+   "python_loaded_frozen_runtime": true
+  },
+  "version": "2.0.3 (38016c6e)",
+  "clips": [
+   {
+    "path": "audio/reference/ref-1-wake.wav",
+    "pcm_fnv1a64": "72a0f4b02f05cb14",
+    "result": {
+     "detections": [
+      {
+       "chunk": 11,
+       "keyword": "HEY_JARVIS",
+       "tokens": [
+        " HE",
+        "Y",
+        " JA",
+        "R",
+        "VI",
+        "S"
+       ],
+       "timestamps": [
+        "0.2800",
+        "0.3200",
+        "0.4400",
+        "0.5600",
+        "0.6400",
+        "0.7200"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "path": "audio/reference/ref-2-search.wav",
+    "pcm_fnv1a64": "30aa55ebca8a814d",
+    "result": {
+     "detections": []
+    }
+   },
+   {
+    "path": "audio/reference/ref-3-dictation.wav",
+    "pcm_fnv1a64": "0e2b3b26943ebece",
+    "result": {
+     "detections": []
+    }
+   }
+  ],
+  "effective_config": [
+   "KeywordSpotterConfig(feat_config=FeatureExtractorConfig(sampling_rate=16000, feature_dim=80, low_freq=20, high_freq=-400, dither=0, normalize_samples=True, snip_edges=False), model_config=OnlineModelConfig(transducer=OnlineTransducerModelConfig(encoder=\"models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01/encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx\", decoder=\"models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01/decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx\", joiner=\"models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01/joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx\"), paraformer=OnlineParaformerModelConfig(encoder=\"\", decoder=\"\"), wenet_ctc=OnlineWenetCtcModelConfig(model=\"\", chunk_size=16, num_left_chunks=4), zipformer2_ctc=OnlineZipformer2CtcModelConfig(model=\"\"), nemo_ctc=OnlineNeMoCtcModelConfig(model=\"\"), t_one_ctc=OnlineToneCtcModelConfig(model=\"\"), provider_config=ProviderConfig(device=0, provider=\"cpu\", cuda_config=CudaConfig(cudnn_conv_algo_search=1), trt_config=TensorrtConfig(trt_max_workspace_size=2147483647, trt_max_partition_iterations=10, trt_min_subgraph_size=5, trt_fp16_enable=\"True\", trt_detailed_build_log=\"False\", trt_engine_cache_enable=\"True\", trt_engine_cache_path=\".\", trt_timing_cache_enable=\"True\", trt_timing_cache_path=\".\",trt_dump_subgraphs=\"False\" )), tokens=\"models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01/tokens.txt\", num_threads=1, warm_up=0, debug=True, model_type=\"\", modeling_unit=\"cjkchar\", bpe_vocab=\"\"), max_active_paths=4, num_trailing_blanks=1, keywords_score=2, keywords_threshold=0.15, keywords_file=\"configs/keywords-hey-jarvis.txt\")"
+  ],
+  "frozen_runtime": [
+   "C: ✔ libonnxruntime.dylib sha256 = lock",
+   "C: ✔ libsherpa-onnx-c-api.dylib sha256 = lock",
+   "Python: ✔ _sherpa_onnx.cpython-313-darwin.so sha256 = lock",
+   "Python: ✔ libonnxruntime.dylib sha256 = lock"
+  ]
+ },
  "nemo-ctc-80ms-int8": {
   "ok": true,
   "checks": {

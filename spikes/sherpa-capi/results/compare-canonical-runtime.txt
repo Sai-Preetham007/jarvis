@@ -16,6 +16,22 @@ C library: frozen W5 runtime: wheel headers + wheel lib/ linked by rpath (bench/
    ✔ audio/reference/ref-1-wake.wav pcm=72a0f4b02f05cb14 {"detections": [{"chunk": 11, "keyword": "HEY_JARVIS", "tokens": [" HE", "Y", " JA", "R", "VI", "S"], "timestamps": ["0.2800", "0.3200", "0.4400", "0.5600", "0.
    ✔ audio/reference/ref-2-search.wav pcm=30aa55ebca8a814d {"detections": []}
    ✔ audio/reference/ref-3-dictation.wav pcm=0e2b3b26943ebece {"detections": []}
+== kws-gigaspeech-3.3m-op (kws, streaming): IDENTICAL
+   sherpa-onnx C 2.0.3 (38016c6e) | Python 2.0.3 (38016c6e)
+   ✔ effective_config_identical
+   ✔ version_identical
+   ✔ clip_count
+   ✔ pcm_identical
+   ✔ results_identical
+   ✔ c_loaded_frozen_runtime
+   ✔ python_loaded_frozen_runtime
+      C: ✔ libonnxruntime.dylib sha256 = lock
+      C: ✔ libsherpa-onnx-c-api.dylib sha256 = lock
+      Python: ✔ _sherpa_onnx.cpython-313-darwin.so sha256 = lock
+      Python: ✔ libonnxruntime.dylib sha256 = lock
+   ✔ audio/reference/ref-1-wake.wav pcm=72a0f4b02f05cb14 {"detections": [{"chunk": 11, "keyword": "HEY_JARVIS", "tokens": [" HE", "Y", " JA", "R", "VI", "S"], "timestamps": ["0.2800", "0.3200", "0.4400", "0.5600", "0.
+   ✔ audio/reference/ref-2-search.wav pcm=30aa55ebca8a814d {"detections": []}
+   ✔ audio/reference/ref-3-dictation.wav pcm=0e2b3b26943ebece {"detections": []}
 == nemo-ctc-80ms-int8 (online_nemo_ctc, streaming): IDENTICAL
    sherpa-onnx C 2.0.3 (38016c6e) | Python 2.0.3 (38016c6e)
    ✔ effective_config_identical

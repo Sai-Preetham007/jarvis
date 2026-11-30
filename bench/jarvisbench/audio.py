@@ -30,6 +30,29 @@ def write_wav(path, x):
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
 
 
+def write_wav_atomic(path, x):
+    """Write only if the content changes, via a temp file + atomic rename (safe while readers run)."""
+    import io
+    import os
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(to_pcm16(x).tobytes())
+    data = buf.getvalue()
+    digest = hashlib.sha256(data).hexdigest()
+    path = str(path)
+    if os.path.exists(path) and hashlib.sha256(open(path, "rb").read()).hexdigest() == digest:
+        return digest
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, path)
+    return digest
+
+
 def load_any(path_or_bytes, target_sr=SR):
     """Decode any soundfile-readable audio (FLAC/WAV/...) to float32 mono at 16 kHz."""
     import io

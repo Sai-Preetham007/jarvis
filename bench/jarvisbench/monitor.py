@@ -169,6 +169,21 @@ def machine_state():
              "cpu_percent_system_1s": psutil.cpu_percent(interval=1.0),
              "memory_available_gb": round(psutil.virtual_memory().available / 2**30, 2),
              "swap_used_gb": round(psutil.swap_memory().used / 2**30, 2)}
+    # Other workloads on the machine (their CPU isn't in the worker's tree, but they compete).
+    procs = []
+    for pr in psutil.process_iter(["name"]):
+        try:
+            procs.append((pr.cpu_percent(None), pr))
+        except psutil.Error:
+            pass
+    time.sleep(1.0)
+    top = []
+    for _, pr in procs:
+        try:
+            top.append((pr.cpu_percent(None), pr.info["name"]))
+        except psutil.Error:
+            pass
+    state["top_cpu_processes_pct_one_core"] = [(n, round(c, 1)) for c, n in sorted(top, reverse=True)[:6]]
     if sys.platform == "darwin":
         state["power"] = sh("pmset", "-g", "batt").splitlines()[:2]
         state["low_power_mode"] = [ln.strip() for ln in sh("pmset", "-g").splitlines() if "lowpowermode" in ln]

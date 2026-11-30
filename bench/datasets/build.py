@@ -28,7 +28,8 @@ import numpy as np
 BENCH = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BENCH))
 from jarvisbench import engines  # noqa: E402
-from jarvisbench.audio import SR, read_wav, scale_to_dbfs, mix_at_snr, write_wav  # noqa: E402
+from jarvisbench.audio import SR, read_wav, scale_to_dbfs, mix_at_snr  # noqa: E402
+from jarvisbench.audio import write_wav_atomic as write_wav  # noqa: E402
 from jarvisbench.textnorm import normalize  # noqa: E402
 
 FIXTURES = BENCH.parent / "core" / "jarvis-core" / "tests" / "fixtures" / "v1"
@@ -191,7 +192,7 @@ def real_speech(m, cafe):
                   category="conversation" if r["accent"] != "Indian English" else "conversation (unscored segment)")
     for r in load_meta("svarah"):
         real.append((r, svarah_speaker(r), r.get("primary_language") or "unknown", "Svarah recording", "Svarah",
-                     "Svarah dataset card (to be confirmed)"))
+                     "CC BY 4.0"))
     by_speaker = defaultdict(list)
     for r, spk, acc, ch, src, lic in real:
         m.add(BENCH / r["wav"], r["sha256"], r["text"], id=r["id"], set="real_utt", source=src, licence=lic,

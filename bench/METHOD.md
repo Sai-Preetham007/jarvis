@@ -95,7 +95,7 @@ Third-party reference texts stay local (`audio/w5/refs.jsonl`). Only our own syn
 
 | Set | Source (licence) | Selection rule |
 |---|---|---|
-| `dictation` (WER) | **Svarah** (AI4Bharat; licence per the gated dataset card, **to be confirmed** once the token gives access; 117 speakers, 19 primary languages; fetched with the owner's token) and **EdAcc** Indian-English speakers (CC BY-SA 4.0; 5 speakers, video-call conversation) | Per speaker, utterances in corpus order with ≥ 3 normalised reference words, until **30 s** (Svarah) or **360 s** (EdAcc). These are joined into **sessions** of ≤ 60 s with 0.5 s of silence between utterances; a single utterance longer than 60 s (EdAcc has monologues of up to 9 min) is its own session.<br>EdAcc segments marked `IGNORE_TIME_SEGMENT_IN_SCORING`, `<OVERLAP>`, `<DTMF>` or `<NO-SPEECH>` are never scored.<br>Each session also exists in a **noisy** copy (DEMAND cafeteria, 10 dB SNR). |
+| `dictation` (WER) | **Svarah** (AI4Bharat, **CC BY 4.0**, confirmed from the gated dataset card on 2026-11-30, see A2; 117 speakers, 19 primary languages; fetched with the owner's token) and **EdAcc** Indian-English speakers (CC BY-SA 4.0; 5 speakers, video-call conversation) | Per speaker, utterances in corpus order with ≥ 3 normalised reference words, until **30 s** (Svarah) or **360 s** (EdAcc). These are joined into **sessions** of ≤ 60 s with 0.5 s of silence between utterances; a single utterance longer than 60 s (EdAcc has monologues of up to 9 min) is its own session.<br>EdAcc segments marked `IGNORE_TIME_SEGMENT_IN_SCORING`, `<OVERLAP>`, `<DTMF>` or `<NO-SPEECH>` are never scored.<br>Each session also exists in a **noisy** copy (DEMAND cafeteria, 10 dB SNR). |
 | `real_utt` | the same Svarah and EdAcc Indian-English utterances, one by one | all scorable utterances, used as real-speech negatives for false wakes (keyword spotting).<br>EdAcc utterances are also decoded by ASR (false actions) and supply 20 for the latency set. Svarah utterances are keyword-spotting only: their WER comes from the sessions. |
 | `commands` | **synthetic** (macOS `say`): the catalogue-v1 positive fixtures as spoken prompts (`datasets/commands-spoken-v1.json`) | Every `commands.json` case minus written-only variants (5 misspellings and 3 symbol-dependent payloads, each listed with its reason) and same-words duplicates.<br>Voices: **3 en_IN** (Aman, Rishi, Tara) + 5 other English (Samantha, Daniel, Karen, Moira, Tessa).<br>Clean + cafeteria 10 dB SNR. |
 | `wake_pos` | **synthetic**: 15 "Hey Jarvis …" sentences (`datasets/wake-positives-v1.json`) × the same 8 voices | clean + cafeteria 10 dB SNR |
@@ -306,3 +306,26 @@ bench/.venv/bin/python bench/run.py --models compatible --set bench/manifest.csv
 ```
 
 **Windows (W6):** the same `run.py` command, using `runtime/sherpa-onnx-2.0.3-windows-x64.lock.json`. The `apple` stage is skipped.
+
+## Amendments (dated; after the pre-registration commit `59d2b2f`)
+
+- **2026-11-30, A1 (diagnostic only):** `score.py` reports an end-of-session truncation check for every system.
+  - **What it measures:** the deletion rate in each clean session's last 10 reference words vs the rest, and how many sessions lose all of their last 5 words.
+  - **Why:** Jarvis 1.1's `--transcribe-file` stops 0.5 s after the file ends. If the recogniser lags, the Apple baseline loses its final words, which inflates its WER and flatters any model/Apple ratio.
+  - **Effect on verdicts:** none. It changes no threshold, metric or verdict rule. If Apple's tail is truncated, the WER-ratio row is reported with that caveat.
+- **2026-11-30, A2:**
+  - **Svarah licence confirmed** as **CC BY 4.0**. The gated dataset card says "This dataset is released under the CC BY 4.0", read with the owner's token at revision `ebbf777`.
+  - **The builder** now writes only changed files, atomically. That lets Svarah be added while stages read existing audio; the content is unchanged.
+- **2026-11-30, A3:**
+  - **Svarah added under the frozen rules** (6,656 utterances; 115 clean + 115 noisy sessions, 70.4 min clean).
+    - **Speakers:** the metadata-tuple rule gives **115 speakers**. The card says 117, so two pairs share every metadata field and are merged, which makes the speaker bootstrap slightly more conservative.
+    - **Accent groups:** all 19 primary-language groups are present.
+    - **Purely additive:** the rebuild added 6,886 rows and changed none. The latency set and idle mix are byte-identical.
+  - **Run A stopped after 14 Apple sessions,** so that one run (B) covers the full manifest. Every stage is incremental, so the 14 finished sessions are kept.
+  - **The machine state recorded before each timed run now lists the top CPU consumers.** The owner's machine also runs other workloads, and the editor alone used about one core. Their CPU isn't in the worker's process tree, but they compete for the machine.
+  - **Timed stages run on AC power** (charger connected at about 10:20).
+- **2026-11-30, security note:** the first Svarah download failure printed the owner's read-only HF token into a local log. The log was deleted, and `fetch.py` now passes it only through a private temporary header file, never on a command line. The owner was asked to refresh the token, which isn't needed again.
+- **2026-11-30, A4 (informational only; verdicts unchanged):** the scorer breaks false and destructive actions on the spoken W3 negatives down by W3 category.
+  - **Why:** Nemotron's preliminary destructive false positives come mostly from W3 negatives whose negativity exists **only in writing**: the `quoted` category ("'restart the computer'") and `near_miss` misspellings ("restart the computr"). Spoken aloud, these are acoustically the command itself. The rest are a genuine ASR effect: the recogniser drops a trailing wrapper word ("restart the computer now" → "Restart the computer").
+  - **The pre-registration gap:** this asymmetry wasn't covered. Written-only variants were excluded from the spoken commands but not from the spoken negatives.
+  - **The frozen counts and verdicts stand.** The breakdown is reported alongside them, and the router-design consequence (quote-based guards can't work on speech) is called out in the report.

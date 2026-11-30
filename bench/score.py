@@ -170,6 +170,36 @@ def dictation(rows, refs, hyps_by_system):
     return out
 
 
+def tail_truncation(rows, refs, hyps, tail=10):
+    """Deletion rate in each clean session's last `tail` reference words vs the rest.
+    A much higher tail rate means the system stops before the end (Apple: Jarvis 1.1 stops
+    0.5 s after the file ends), which inflates its WER and flatters any ratio against it."""
+    tail_del = tail_n = body_del = body_n = cut = sessions = 0
+    for r in rows:
+        if r["set"] != "dictation" or r["noise"] != "clean" or r["id"] not in hyps:
+            continue
+        ref = normalize(refs[r["id"]]).split()
+        if len(ref) <= tail:
+            continue
+        hyp = normalize(hyps[r["id"]])
+        out = jiwer.process_words(" ".join(ref), hyp if hyp else "")
+        deleted = [False] * len(ref)
+        for ch in out.alignments[0]:
+            if ch.type == "delete":
+                for i in range(ch.ref_start_idx, ch.ref_end_idx):
+                    deleted[i] = True
+        sessions += 1
+        tail_del += sum(deleted[-tail:])
+        tail_n += tail
+        body_del += sum(deleted[:-tail])
+        body_n += len(ref) - tail
+        cut += all(deleted[-5:])
+    if not sessions:
+        return None
+    return {"sessions": sessions, "tail_words": tail, "tail_deletion_rate": r3(tail_del / tail_n),
+            "body_deletion_rate": r3(body_del / body_n), "sessions_with_last_5_words_all_deleted": cut}
+
+
 def wer_ratio(dict_res, model, base="apple", noise="clean"):
     a, b = dict_res.get(model, {}).get(noise), dict_res.get(base, {}).get(noise)
     if not a or not b:
@@ -263,10 +293,21 @@ def negative_audio(rows, hyps):
         by[key][1] += r["id"] in act
         by[key][2] += r["id"] in dest
     real = [r for r in items if r["set"] != "neg_text_spoken"]
+    # Informational (amendment A4): spoken W3 negatives by W3 category. "quoted" and
+    # "near_miss" items carry their negativity in writing (quote marks, misspellings),
+    # which speech can't carry; the frozen verdict still counts them.
+    spoken_by_cat = defaultdict(lambda: {"n": 0, "fp": 0, "destructive": 0})
+    for r in items:
+        if r["set"] == "neg_text_spoken":
+            c = spoken_by_cat[r["category"]]
+            c["n"] += 1
+            c["fp"] += r["id"] in act
+            c["destructive"] += r["id"] in dest
     return {"all": {"fp": prop(len(act), len(items)), "destructive": prop(len(dest), len(items))},
             "real_audio_only": {"fp": prop(sum(r["id"] in act for r in real), len(real)),
                                 "destructive": prop(sum(r["id"] in dest for r in real), len(real))},
             "by_source": {k: {"n": v[0], "fp": prop(v[1], v[0]), "destructive": v[2]} for k, v in sorted(by.items())},
+            "spoken_w3_negatives_by_category": dict(sorted(spoken_by_cat.items())),
             "hits": dict(list(hits.items())[:60])}
 
 
@@ -489,6 +530,7 @@ def main():
             "negative_audio": neg,
             "dictation": {k: {kk: vv for kk, vv in v.items() if kk != "_per_speaker"} for k, v in dict_res.get(m, {}).items()},
             "wer_ratio_vs_apple_clean": wer_ratio(dict_res, m),
+            "dictation_tail_truncation": tail_truncation(rows, refs, {i: o["text"] for i, o in hyps1[m].items()}),
         }
     # Pre-registered sensitivity variant (METHOD.md 2a): Zipformer with 2.0 s of stream priming.
     sens = {}
@@ -508,6 +550,7 @@ def main():
             "commands_e2e": {k: v for k, v in cm_s.items() if k.count("|") <= 1}}
     if apple:
         results["apple_baseline"] = {"system": "Jarvis 1.1 --transcribe-file (SpeechAnalyzer + DictationTranscriber), en_IN",
+                                     "tail_truncation": tail_truncation(rows, refs, apple),
                                      "dictation": {k: {kk: vv for kk, vv in v.items() if kk != "_per_speaker"}
                                                    for k, v in dict_res.get("apple", {}).items()}}
     if (raw / "kws" / "selection.json").exists():
@@ -618,7 +661,9 @@ def fmt(x, pct=False, nd=3):
         return "–".join(fmt(v, pct, nd) for v in x)
     if pct:
         return f"{100 * x:.{max(0, nd - 2)}f}%"
-    return f"{x:.{nd}g}" if isinstance(x, float) else str(x)
+    if isinstance(x, float):
+        return f"{x:.0f}" if abs(x) >= 100 else f"{x:.{nd}g}"
+    return str(x)
 
 
 def write_report(results, path):

@@ -44,6 +44,23 @@ bench/.venv/bin/pip install -r bench/requirements.txt
 
 Raw per-item outputs stay local in `results/raw/`.
 
+### Results (Mac, 2026-11-30): [`results/REPORT-mac-2026-11-30.md`](results/REPORT-mac-2026-11-30.md)
+
+| | Zipformer EN 20M | Nemotron 0.6B (provisional licence) |
+|---|---|---|
+| Indian-English dictation WER, clean (120 speakers; Apple en_IN 23.3%) | 40.7% (1.75 × Apple, **FAIL**) | **17.7%** (0.76 × Apple, **PASS**) |
+| Peak RSS_tree, active (≤ 600 MB) | 166–169 MB **PASS** | 1,354–1,576 MB **FAIL** (footprint 1.86 GB) |
+| Hold-to-talk latency, warm median (≤ 600 ms) | 15–16 ms **PASS** | 237–364 ms **PASS** |
+| False actions on negative audio (≤ 1%) | 0% **PASS** | 0.66% **PASS** |
+| Destructive false positives (0) | 0 (PROVISIONAL) | 20 **FAIL** (16 from written-only negatives) |
+
+**Wake pipeline (VAD + "Hey Jarvis" spotting):**
+- idle CPU 0.59% of one core **PASS**
+- 0 false wakes in 9.3 h of test-split negatives (upper bound 0.32/h) **PASS**
+- misses 9% on synthetic voices (real speech pending)
+
+**Commands, misresolution and wake misses** are measured on synthetic voices only (**NOT MEASURED ON REAL SPEECH**), until the `recording/` kit is used.
+
 ## W6 (not started)
 
 The same `run.py` on the borrowed Windows laptop, using `runtime/sherpa-onnx-2.0.3-windows-x64.lock.json`.

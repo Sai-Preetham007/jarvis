@@ -95,5 +95,30 @@
     "md5": "42e2234ba48799c1f50f24a7926300a1",
     "sha256": "76f87d090650617fca0cac8f88b9416e0ebf80350acb97b343a85fa903728ab3",
     "url": "https://www.openslr.org/resources/12/dev-clean.tar.gz"
+  },
+  "svarah": {
+    "card_licence_lines": [
+      "<a href=\"https://creativecommons.org/licenses/by/4.0/\"><img src=\"https://img.shields.io/badge/License-CC%20BY%204.0-lightgrey.svg\" alt=\"CC BY 4.0\"></a>",
+      "## License",
+      "This dataset is released under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)."
+    ],
+    "dataset": "ai4bharat/Svarah",
+    "files": {
+      "data/test-00000-of-00003.parquet": {
+        "sha256": "ac8fc08edabe47dd0ef915276bc0fab51ec1037c65794c7be8f98c5bc746d1db",
+        "size": 365063447
+      },
+      "data/test-00001-of-00003.parquet": {
+        "sha256": "2adf4c4ce1e69e457f44d3af0756b3965bd05fca409b4cd27528ef5804502fba",
+        "size": 360392442
+      },
+      "data/test-00002-of-00003.parquet": {
+        "sha256": "1cb3f5c6aa0c18e8c6d106f0be6129a35ddaeeb9fc6977ecb059b8f36033fd23",
+        "size": 369542701
+      }
+    },
+    "licence": "CC BY 4.0 (dataset card, confirmed 2026-11-30)",
+    "revision": "ebbf7777fe771490696a3f7b007097606fa8c924",
+    "rows": 6656
   }
 }

@@ -12,7 +12,8 @@ Sources and licences (details in bench/METHOD.md):
   LibriSpeech dev-clean   CC BY 4.0      OpenSLR SLR12          negative speech
   DEMAND (16 kHz, ch01)   CC BY 4.0      Zenodo 1227121         noise
   EdAcc                   CC BY-SA 4.0   HF edinburghcstr/edacc  Indian-English conversation
-  Svarah                  per the gated dataset card (to be confirmed)  HF ai4bharat/Svarah  Indian-English, 19 accents
+  Svarah                  CC BY 4.0      HF ai4bharat/Svarah     Indian-English, 19 accents
+                          (licence confirmed from the gated dataset card, 2026-11-30)
                           (gated: needs the owner's HF token in ~/.cache/huggingface/token)
 """
 import hashlib
@@ -23,6 +24,7 @@ import ssl
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -63,10 +65,23 @@ def digest(path, algo):
 
 
 def curl(url, dest, headers=()):
-    cmd = ["curl", "-fL", "--retry", "3", "-sS", "-o", str(dest), url]
-    for h in headers:
-        cmd[1:1] = ["-H", h]
-    subprocess.run(cmd, check=True)
+    """Download with resume and retries. Secret headers go through a private temp file
+    (curl -H @file), never on the command line, so they can't appear in `ps` or in errors."""
+    cmd = ["curl", "-fL", "--http1.1", "--retry", "5", "--retry-all-errors", "-C", "-", "-sS", "-o", str(dest), url]
+    hfile = None
+    if headers:
+        fd, hfile = tempfile.mkstemp(prefix="hdr-")
+        os.chmod(hfile, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            fh.write("\n".join(headers) + "\n")
+        cmd[1:1] = ["-H", f"@{hfile}"]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            raise SystemExit(f"download failed (curl exit {r.returncode}) for {url.split('?')[0]}")
+    finally:
+        if hfile:
+            os.unlink(hfile)
 
 
 def hf_token():
@@ -235,12 +250,13 @@ def fetch_svarah():
     with open(meta_path, "w") as f:
         for r in rows_out:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    card = subprocess.run(["curl", "-fsSL", "-H", f"Authorization: Bearer {token}",
-                           f"https://huggingface.co/datasets/ai4bharat/Svarah/raw/{SVARAH_REV}/README.md"],
-                          capture_output=True, text=True).stdout
+    card_path = out / "README.card.md"
+    curl(f"https://huggingface.co/datasets/ai4bharat/Svarah/raw/{SVARAH_REV}/README.md", card_path,
+         headers=[f"Authorization: Bearer {token}"])
+    card = card_path.read_text()
     lic = [ln.strip() for ln in card.splitlines() if "licen" in ln.lower()][:5]
     lock_update("svarah", {"dataset": "ai4bharat/Svarah", "revision": SVARAH_REV,
-                           "licence": "per the gated dataset card (recorded below; to be confirmed)", "card_licence_lines": lic,
+                           "licence": "CC BY 4.0 (dataset card, confirmed 2026-11-30)", "card_licence_lines": lic,
                            "files": files, "rows": len(rows_out)})
     print(f"svarah: ok ({len(rows_out)} rows)")
 
