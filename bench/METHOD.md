@@ -418,3 +418,17 @@ bench/.venv/bin/python bench/run.py --models compatible --set bench/manifest.csv
   - **The idle wake pipeline is unchanged,** so W5's idle-CPU result carries over and is labelled as such.
 
 **R1.9 Statistics and thresholds:** unchanged (§6, §7). Missing measurements are **PENDING**, never PASS.
+
+### R1 findings recorded after the runs (2026-12-01; no rule changed)
+
+- **R1-A1: the VAD's maximum segment length isn't a hard cap.** The frozen `max_speech_duration` of 20 s does **not** hard-cap segments in sherpa-onnx's Silero VAD.
+  - **What happened:** in café noise the VAD hears near-continuous speech, so segments reached **106 s** (EdAcc noisy) and **45 s** (Svarah noisy). The offline models then received long inputs. Moonshine's noisy WER is 50.6%, against Parakeet's 19.3%.
+  - **Correction:** this corrects R1.4's assumption that segments are capped at 20 s.
+  - **Implication:** an unsegmented 5-minute file pushed Moonshine past 19 GB in the dry run. An app must enforce hard chunking. That's a W6/integration requirement, not something tuned here.
+- **R1-A2: RSS is volatile under memory pressure on this Mac.**
+  - **The evidence:** Parakeet's active-phase RSS ranged from 420 to 694 MB across runs, and fell *below* its RSS before decoding (USS 241–464 MB against about 650 MB). That's macOS compressing pages under memory pressure. Meanwhile its physical footprint (which includes compressed memory) was **714–725 MB** in every run.
+  - **The frozen verdict uses active-phase RSS (worst run)** and is reported as is. The report flags that Parakeet's 2-thread PASS (567 MB) comes from compression and isn't evidence that it fits in 600 MB.
+- **R1-A3: Moonshine's memory.**
+  - **Load spike:** loading briefly reaches **577–679 MB** RSS, with a lifetime footprint of **about 660 MB**.
+  - **Active phase:** 303–457 MB.
+  - **Verdict:** the frozen active-phase metric is a PASS. The load spike is reported separately and needs W6 confirmation on the 8 GB Windows target.

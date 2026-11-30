@@ -61,6 +61,20 @@ Raw per-item outputs stay local in `results/raw/`.
 
 **Commands, misresolution and wake misses** are measured on synthetic voices only (**NOT MEASURED ON REAL SPEECH**), until the `recording/` kit is used.
 
+### Focused retest R1 (offline models, 2026-11-30/12-01): [`results/REPORT-mac-2026-11-30-retest.md`](results/REPORT-mac-2026-11-30-retest.md)
+
+Run with `retest.py` (method `METHOD.md` section R1). Both models decode the same saved Silero VAD segments (`datasets/vad-segments-v1.csv`).
+
+| | Parakeet TDT-CTC 110M INT8 (CC-BY-4.0) | Moonshine v2 Base EN (MIT) |
+|---|---|---|
+| Clean dictation WER (Apple en_IN 23.3%) | **18.1%** (0.78 × Apple; Svarah 1.24 ×) | 23.5% (1.01 ×; Svarah **1.52 ×**) |
+| Noisy dictation WER | 19.3% | 50.6% (long VAD segments in noise) |
+| Non-streaming latency, VAD hang-over + decode (≤ 900 ms) | 318–327 ms **PASS** | 318–323 ms **PASS** |
+| Peak RSS_tree, active (≤ 600 MB) | **FAIL** 694 MB at 1 thread (2 threads 567, pressure artefact; footprint ~715 MB) | **PASS** 433–457 MB (load spike up to 679 MB) |
+| False actions on negative audio (≤ 1%) | 0.62% **PASS** | 0.84% PROVISIONAL |
+| Destructive false positives (0) | 19 FAIL (0 on real speech; all blocked by the wake gate) | 22 FAIL (0 on real speech; all blocked by the wake gate) |
+| Commands (synthetic; real recordings PENDING): segmented / whole clip | 47.6% / 71.9% | 55.1% / 76.7% |
+
 ## W6 (not started)
 
 The same `run.py` on the borrowed Windows laptop, using `runtime/sherpa-onnx-2.0.3-windows-x64.lock.json`.
