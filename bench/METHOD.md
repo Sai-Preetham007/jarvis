@@ -332,3 +332,89 @@ bench/.venv/bin/python bench/run.py --models compatible --set bench/manifest.csv
 - **2026-11-30, A5 (informational only; verdicts unchanged):** the report adds the paired WER ratio against Apple **within each dictation source** (Svarah: 115 speakers and 19 accent groups; EdAcc: 5 speakers, conversational).
   - **Why:** the pooled ratio mixes Svarah's read and extempore speech, where Apple is stronger, with EdAcc's conversational turns, where Apple drops many words.
   - **The baseline tool is not at fault:** Apple's long EdAcc monologues transcribe well (7% deletions), so this is a property of Apple on conversational speech.
+
+---
+
+## R1. Focused retest: Parakeet TDT-CTC 110M and Moonshine v2 Base EN (pre-registered 2026-11-30, before any R1 run)
+
+**What it is:** the owner-approved follow-up to W5, after the W4 addendum (`ba0b230`) found both candidates COMPATIBLE.
+- **Additive.** It has its own code (`retest.py`, `worker_offline.py`, `jarvisbench/offline.py`, `score_retest.py`) and its own raw folder (`results/raw/<date>-retest/`).
+- **Historical results stay as they are.** The W5 results for Zipformer, Nemotron, Apple, the keyword spotter and the idle pipeline aren't changed. Nemotron's 20 destructive false positives stay counted, and its 600 MB requirement stays.
+- **No re-runs of earlier components.** Zipformer, Nemotron, Apple, the keyword spotter and VAD are not re-run, because their code, models and configs haven't changed.
+
+**R1.1 Runtime and engines:**
+- **Runtime:** the same frozen runtime as W5. Every worker verifies its loaded images against the lock.
+- **Engines:** built exactly as the W4-addendum harness builds them (`tools/compat_py.py` `build_offline`). Preflight checks they equal the C side's effective config, ignoring only threads and debug.
+- **Scope:** both are **offline (non-streaming)**. They support **commands** and **paste-when-done dictation**, **not** word-by-word live typing.
+
+**R1.2 Segmentation (the fairness rule):**
+- **The VAD:** the frozen Silero VAD (`configs/silero-vad.json`):
+  - threshold 0.5
+  - **`min_silence_duration` = 250 ms**, the end-of-speech hang-over parameter
+  - `min_speech_duration` 250 ms
+  - 512-sample windows
+  - `max_speech_duration` 20 s
+- **Runs once per recording, over** every ASR item (`asr=1`) plus every Svarah single utterance (for the coverage report).
+- **Saved** as sample offsets to **`datasets/vad-segments-v1.csv`** (committed): recording ID, segment index, start and end samples, recording length. Once that file exists it's reused, never regenerated, so both recognisers decode **exactly the same segments** in chronological order.
+- **Decoding:**
+  - the raw segment samples, with no padding and no resampling
+  - texts joined with single spaces, empty segment texts dropped
+  - the same normalisation as W5
+- **Reported:**
+  - recording duration, speech duration, discarded duration
+  - segment count and duration distribution
+  - rejected or empty segments
+  - for Svarah utterances, the share left **effectively unchanged**: exactly one segment, covering ≥ 90% of the utterance
+- **WER:** dictation WER is **recording level**, on the 150 clean and 150 noisy sessions; hypotheses are stitched. **There's no segment-level WER**, because only recording-level references exist.
+
+**R1.3 Apple comparison:**
+- **What Apple ran on:** the saved W5 Apple baseline (150 continuous clean sessions, `--locale en_IN`). It's reused unchanged, on the same session audio, the same references and the same normalisation.
+- **What kind of comparison:** a **deployed-pipeline comparison**, continuous Apple against VAD-chunked offline models. It isn't a controlled comparison of the underlying ASR models.
+- **Threshold scope:** the frozen ≤ 1.5 × Apple threshold is defined for **streaming** models (§7). For these two models the ratio and its paired speaker-bootstrap bound are reported, with the verdict **N/A (threshold scope: streaming)**. The verdict it *would* get is shown separately.
+
+**R1.4 Accuracy procedures:**
+- **Primary:** segment-stitched text for every set.
+- **Secondary, commands only:** a **whole-clip (hold-to-talk) decode** of each command clip, with the same 0.5 s pre-roll as W5. It's never used on long recordings: in the dry run, an unsegmented 5-minute file pushed Moonshine past 19 GB.
+- **Experiment X1 (separate; not a threshold row):** the same saved segments, padded by 0.3 s on both sides (clamped), decoded by both models. It shows whether the frozen VAD's segment boundaries clip speech; the dry run showed command openings such as "Go", "Type" being lost.
+- **Repeats:** both models are fast, so pass 1, passes 2 and 3, and a 2-thread pass all decode **every item**. Same-thread passes must be byte-identical.
+
+**R1.5 Router, commands and safety:**
+- **Router:** unchanged (W3 catalogue v1, `jarvis-route --context`).
+- **Reported separately:** router-only on the reference text, on raw ASR text (segment-stitched), and on whole-clip ASR text for commands. **No ASR-correction layer is evaluated in R1.**
+- **Command accuracy and misresolution** stay **PENDING**: no consented real-speaker command recordings exist yet. The synthetic values are shown only for pipeline information.
+- **False actions on negative audio and destructive false positives:** defined as in W5 (joined text or any segment).
+
+**R1.6 Activation-gate experiment** (non-executing; nothing is executed in Phase 0):
+- **The question:** for every clip that resolves to an actionable or destructive action (for each model, including Nemotron's 20 historical destructive false positives), did the deployed wake pipeline detect "Hey Jarvis" in it?
+- **Data used:** the existing W5 wake-pipeline results, which cover the same audio and keyword-spotter config version 2.
+- **Reading:** no detection means that resolution could **not** become actionable in wake mode.
+- **What it doesn't show:**
+  - It says nothing about **hold-to-talk**, where there's no wake gate.
+  - **Voice verification** is **not measured**: it needs an enrolled speaker and real recordings.
+- **The gate is not treated as a proven safety mechanism.**
+
+**R1.7 Latency** (non-streaming bar ≤ 900 ms median, which must not be mixed with the 600 ms streaming bar):
+- **Set and runs:** the frozen latency set (60 items), at real time, with 3 fresh workers × {1, 2} threads.
+- **The paced VAD pipeline:** 100 ms chunks into the VAD, then 1 s of trailing silence. Each emitted segment is decoded at once.
+- **Measured against the end of speech** (the manifest's VAD-derived `speech_end_s`):
+  - **measured VAD hang-over:** end of speech → the last segment emitted
+  - **queue:** emitted → decoder start
+  - **pure decode**
+  - **total:** end of speech → final text
+- **Pass/fail:** **the total, warm, median**, judged with the hierarchical bootstrap. It's reported alongside the **frozen 250 ms hang-over parameter**.
+- **Also reported:**
+  - hold-to-talk, release at end of speech → final text from decoding the buffered utterance
+  - cold (the first item after a fresh load) vs warm
+  - model load time
+
+**R1.8 Memory and CPU:**
+- **Memory:** the W5 method (fresh worker, process-tree RSS and USS, nothing subtracted, the macOS footprint as a cross-check). Phases: harness baseline → load → loaded idle (model + VAD, 10 s of silence through the VAD) → active.
+  - **Pass/fail:** peak active RSS_tree ≤ 600 MB, worst of 3 runs. The load transient is reported separately.
+  - **Caveat:** the latency set's utterances are ≤ 8 s, so memory for 20 s dictation segments may be higher.
+  - **Platform:** Mac figures are screening only; the 8 GB Windows verdict needs W6.
+- **CPU:**
+  - active CPU per run (% of one logical core, and of all cores)
+  - logical-core count and power state recorded
+  - **The idle wake pipeline is unchanged,** so W5's idle-CPU result carries over and is labelled as such.
+
+**R1.9 Statistics and thresholds:** unchanged (§6, §7). Missing measurements are **PENDING**, never PASS.
