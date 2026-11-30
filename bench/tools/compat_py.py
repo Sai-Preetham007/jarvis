@@ -139,6 +139,64 @@ def run_asr(cfg, sr, samples):
     return effective, {"segments": segments}
 
 
+def build_offline(cfg):
+    """W4 addendum: non-streaming recognizers (NeMo CTC = Parakeet TDT-CTC's CTC branch;
+    Moonshine v2 = encoder + merged decoder), built with the wheel's own factories and then
+    set from the shared config, so the effective config matches what the C API builds."""
+    f, dec, rt = cfg["files"], cfg["decoding"], cfg["runtime"]
+    common = dict(tokens=f["tokens"]["path"], num_threads=rt["num_threads"], provider=rt["provider"],
+                  debug=bool(rt["debug"]), decoding_method=dec["method"])
+    if cfg["kind"] == "offline_nemo_ctc":
+        rec = sherpa_onnx.OfflineRecognizer.from_nemo_ctc(model=f["model"]["path"], **common)
+    elif cfg["kind"] == "offline_moonshine_v2":
+        rec = sherpa_onnx.OfflineRecognizer.from_moonshine_v2(encoder=f["encoder"]["path"],
+                                                              decoder=f["merged_decoder"]["path"], **common)
+    else:
+        raise SystemExit(f"unknown offline kind {cfg['kind']}")
+    c = rec.config
+    c.feat_config.sampling_rate = cfg["feature"]["sample_rate"]
+    c.feat_config.feature_dim = cfg["feature"]["feature_dim"]
+    c.model_config.modeling_unit = dec["modeling_unit"]
+    c.max_active_paths = dec["max_active_paths"]
+    c.hotwords_score = dec["hotwords_score"]
+    c.blank_penalty = dec["blank_penalty"]
+    for k, v in OFFLINE_C_API_FIXED.items():
+        obj, attr = c, k
+        for part in k.split(".")[:-1]:
+            obj = getattr(obj, part)
+        setattr(obj, k.split(".")[-1], v)
+    rec.recognizer = native.OfflineRecognizer(c)
+    return rec
+
+
+# Offline settings where the Python factories' defaults differ from what the C API builds
+# (found by the effective-config diff, 2026-11-30). All belong to model families or an LM
+# that these candidates don't use, except model_type: the C API leaves it empty and the
+# engine reads the type from the model's metadata.
+OFFLINE_C_API_FIXED = {
+    "model_config.sense_voice.language": "",
+    "model_config.canary.use_pnc": False,
+    "model_config.cohere_transcribe.use_punct": False,
+    "model_config.cohere_transcribe.use_itn": False,
+    "model_config.funasr_nano.itn": False,
+    "model_config.model_type": "",
+    "lm_config.scale": 1.0,
+}
+
+
+def run_offline(cfg, sr, samples):
+    rec = build_offline(cfg)
+    effective = str(rec.config)
+    s = rec.create_stream()
+    s.accept_waveform(sr, samples)
+    rec.decode_stream(s)
+    r = s.result
+    segments = []
+    if r.text:
+        segments.append({"at": "final", "text": r.text, "tokens": list(r.tokens), "timestamps": times4(r.timestamps)})
+    return effective, {"segments": segments, "lang": r.lang or ""}
+
+
 def run_kws(cfg, sr, samples):
     f, k, rt, st = cfg["files"], cfg["kws"], cfg["runtime"], cfg["stream"]
     # Build the engine's own config objects (as KeywordSpotter.__init__ does) so the
@@ -243,7 +301,7 @@ def main():
         "git_sha1": getattr(sherpa_onnx, "git_sha1", ""),
         "clips": [],
     }
-    runner = {"kws": run_kws, "vad": run_vad}.get(cfg["kind"], run_asr)
+    runner = {"kws": run_kws, "vad": run_vad}.get(cfg["kind"], run_offline if cfg["kind"].startswith("offline_") else run_asr)
     effective_configs = set()
     for spec in cfg["inputs"]:
         sr, samples = read_wave(spec["path"])

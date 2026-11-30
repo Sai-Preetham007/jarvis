@@ -145,6 +145,57 @@ static void run_asr(const cJSON *cfg, const SherpaOnnxWave *w) {
   SherpaOnnxDestroyOnlineRecognizer(rec);
 }
 
+/* ------------------------------------------------------- offline ASR (W4 addendum) */
+
+/* Non-streaming recognizers: NeMo CTC (Parakeet TDT-CTC, CTC branch) and Moonshine v2
+ * (encoder + merged decoder). The whole clip is decoded at once. */
+static void run_offline(const cJSON *cfg, const SherpaOnnxWave *w) {
+  SherpaOnnxOfflineRecognizerConfig c;
+  memset(&c, 0, sizeof(c));
+  const cJSON *feat = get(cfg, "feature"), *dec = get(cfg, "decoding"), *rt = get(cfg, "runtime");
+  c.feat_config.sample_rate = (int32_t)num(feat, "sample_rate");
+  c.feat_config.feature_dim = (int32_t)num(feat, "feature_dim");
+  const char *kind = str(cfg, "kind");
+  if (strcmp(kind, "offline_nemo_ctc") == 0) {
+    c.model_config.nemo_ctc.model = file_path(cfg, "model");
+  } else if (strcmp(kind, "offline_moonshine_v2") == 0) {
+    c.model_config.moonshine.encoder = file_path(cfg, "encoder");
+    c.model_config.moonshine.merged_decoder = file_path(cfg, "merged_decoder");
+  } else {
+    fprintf(stderr, "unknown offline kind %s\n", kind);
+    exit(2);
+  }
+  c.model_config.tokens = file_path(cfg, "tokens");
+  c.model_config.num_threads = (int32_t)num(rt, "num_threads");
+  c.model_config.provider = str(rt, "provider");
+  c.model_config.debug = (int32_t)num(rt, "debug");
+  c.model_config.modeling_unit = str(dec, "modeling_unit");
+  c.decoding_method = str(dec, "method");
+  c.max_active_paths = (int32_t)num(dec, "max_active_paths");
+  c.hotwords_score = (float)num(dec, "hotwords_score");
+  c.blank_penalty = (float)num(dec, "blank_penalty");
+
+  const SherpaOnnxOfflineRecognizer *rec = SherpaOnnxCreateOfflineRecognizer(&c);
+  if (!rec) { fprintf(stderr, "failed to create offline recognizer\n"); exit(3); }
+  const SherpaOnnxOfflineStream *s = SherpaOnnxCreateOfflineStream(rec);
+  SherpaOnnxAcceptWaveformOffline(s, w->sample_rate, w->samples, w->num_samples);
+  SherpaOnnxDecodeOfflineStream(rec, s);
+  const SherpaOnnxOfflineRecognizerResult *r = SherpaOnnxGetOfflineStreamResult(s);
+  printf("\"segments\":[");
+  if (r->text && r->text[0]) {
+    printf("{\"at\":\"final\",\"text\":");
+    json_string(r->text);
+    putchar(',');
+    print_tokens_and_times(r->tokens_arr, r->timestamps, r->count);
+    putchar('}');
+  }
+  printf("],\"lang\":");
+  json_string(r->lang ? r->lang : "");
+  SherpaOnnxDestroyOfflineRecognizerResult(r);
+  SherpaOnnxDestroyOfflineStream(s);
+  SherpaOnnxDestroyOfflineRecognizer(rec);
+}
+
 /* ------------------------------------------------------------------ KWS */
 
 static void run_kws(const cJSON *cfg, const SherpaOnnxWave *w) {
@@ -272,6 +323,7 @@ int main(int argc, char **argv) {
            w->num_samples, fnv1a64(w->samples, w->num_samples));
     if (strcmp(kind, "kws") == 0) run_kws(cfg, w);
     else if (strcmp(kind, "vad") == 0) run_vad(cfg, w);
+    else if (strncmp(kind, "offline_", 8) == 0) run_offline(cfg, w);
     else run_asr(cfg, w);
     putchar('}');
     first = 0;

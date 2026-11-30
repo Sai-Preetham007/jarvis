@@ -22,7 +22,7 @@ BENCH = HERE.parent.parent / "bench"
 C_EXE = HERE / "build" / "compat"
 C_EXE_CANONICAL = HERE / "build" / "compat-canonical"
 PY = BENCH / ".venv" / "bin" / "python"
-CONFIG_CLASSES = ("OnlineRecognizerConfig(", "KeywordSpotterConfig(", "VadModelConfig(")
+CONFIG_CLASSES = ("OfflineRecognizerConfig(", "OnlineRecognizerConfig(", "KeywordSpotterConfig(", "VadModelConfig(")
 
 
 def effective_config(stderr: str, side: str) -> list[str]:

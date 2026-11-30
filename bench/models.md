@@ -169,3 +169,88 @@ make -C spikes/sherpa-capi compare-wheel-libs   # C (wheel's engine binaries) vs
 ```
 
 The reference clips come from macOS `say`, so another machine may produce different audio. If a clip or model file doesn't match its SHA-256 in `bench/configs/*.json`, the Python harness refuses to run and `compare.py` stops. Regenerate the clips and re-pin them for that machine; the comparison is always within one machine. The C program doesn't hash files; it relies on that check and reports the PCM identity of what it decoded.
+
+---
+
+## W4 addendum (2026-11-30): Parakeet TDT-CTC 110M, Moonshine v2 Base EN, Kroko
+
+**Why it exists:** after W5, Zipformer EN 20M was disqualified on accuracy and Nemotron 0.6B on memory. The owner approved three new candidates. The runtime is unchanged: **sherpa-onnx 2.0.3**, the frozen wheel binaries in `runtime/`. No version change was needed, since all three load and run on it.
+
+### Outcomes
+
+| Candidate | Mode | C ↔ Python (frozen runtime, 3 clips) | Licence | **Outcome** |
+|---|---|---|---|---|
+| Parakeet TDT-CTC 110M INT8 | **non-streaming** (offline NeMo CTC; only the CTC branch is exported) | **identical** (config, PCM, text, tokens, timestamps) | **CC-BY-4.0** (NVIDIA) | **COMPATIBLE** |
+| Moonshine v2 Base EN, quantized | **non-streaming** (offline Moonshine v2: encoder + merged decoder) | **identical** (config, PCM, text, tokens; this model exposes no timestamps) | **MIT** (English models) | **COMPATIBLE** |
+| Kroko EN 2025-08-06 (optional) | streaming transducer | **identical** | **not established** | **EXCLUDED (licence)** |
+
+**The comparison:** `make -C spikes/sherpa-capi compare-canonical` gives **ALL IDENTICAL for all 9 configs**: the 6 from W4, the keyword spotter's operating point, and these 3. In both processes, every loaded engine image was checked against the lock (`spikes/sherpa-capi/results/compare-canonical-runtime.txt`).
+
+**Settings the Python factories default differently from the C API** (offline only, found by the effective-config diff and matched in `tools/compat_py.py` `OFFLINE_C_API_FIXED`):
+- `model_type`: the C API leaves it empty, so the engine reads `EncDecHybridRNNTCTCBPEModel` from the model's metadata. Python's `from_nemo_ctc` sets it to `nemo_ctc`.
+- Fields of model families these candidates don't use:
+  - SenseVoice `language`
+  - Canary `use_pnc`
+  - Cohere `use_punct` / `use_itn`
+  - FunASR-Nano `itn`
+  - the LM `scale` (no LM is loaded)
+
+### Parakeet TDT-CTC 110M INT8
+- **Archive:** `https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8.tar.bz2` (2025-07-08)
+  - SHA-256 `17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b`, matching the release's published digest
+  - 104.3 MB
+- **Files:**
+  - `model.int8.onnx`: 131,652,171 B, SHA-256 `9177a9146cf3…` (full value in `configs/parakeet-tdt-ctc-110m-int8.json`)
+  - `tokens.txt`: 9,953 B
+  - **Size used: 131.7 MB**
+- **Architecture** (from the model's metadata):
+  - `EncDecHybridRNNTCTCBPEModel`, "Only the CTC branch is exported"
+  - subsampling 8, per-feature normalisation, vocabulary 1,024 BPE
+  - trained on 36,000 h of English
+  - output has punctuation and capitalisation
+- **Configuration:**
+  - sherpa-onnx `OfflineNemoEncDecCtcModelConfig` (`model_config.nemo_ctc.model`), not the transducer path
+  - 16 kHz, 80-dim fbank, greedy search, CPU
+- **Provenance:**
+  - **Source:** NVIDIA `nvidia/parakeet-tdt_ctc-110m` (HF revision `431a349f3051ab85c22b9b7a2741b5fe77065665`; the metadata URL is the NGC catalogue entry `parakeet-tdt_ctc-110m`)
+  - **Conversion:** ONNX export of the CTC branch plus INT8 quantisation by sherpa-onnx (`csukuangfj/sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8` @ `a42c4220ca392162c050f2d2c9c982d41a340782`)
+- **Licence:** **CC-BY-4.0**, per the NVIDIA HF model card (`license: cc-by-4.0`).
+  - **Redistribution and bundling** are allowed with attribution, a licence link, and a note of changes.
+  - **Required notice**, roughly: "parakeet-tdt_ctc-110m by NVIDIA, licensed CC BY 4.0; converted to ONNX (CTC branch) and INT8-quantized by the sherpa-onnx project."
+  - **Caveat:** the NGC page wasn't readable (as in W4); the HF card is the source of the finding.
+
+### Moonshine v2 Base EN, quantized
+- **Archive:** `https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-base-en-quantized-2026-02-27.tar.bz2` (2026-02-27)
+  - SHA-256 `43232c1d13013d37317163baec3135bd771a186a4356f28c889bab453bb0e891`, matching the published digest
+  - 111.3 MB
+- **Files (the v2 two-model layout):**
+  - `encoder_model.ort`: 31,326,816 B
+  - `decoder_model_merged.ort`: 109,424,400 B
+  - `tokens.txt`: 549,350 B
+  - `LICENSE`
+  - **Size used: 141.3 MB**
+  - Full SHA-256 values are in `configs/moonshine-v2-base-en-quantized.json`
+  - **Not** the v1 four-file layout (preprocessor / encoder / uncached and cached decoders)
+- **Configuration:**
+  - sherpa-onnx `OfflineMoonshineModelConfig` with `encoder` + `merged_decoder` (C: `model_config.moonshine.merged_decoder`; Python: `OfflineRecognizer.from_moonshine_v2`)
+  - 16 kHz, greedy, CPU
+  - The engine reports 8 decoder layers, 8 heads, head dimension 52, with an attention mask
+  - **No token timestamps**
+- **Provenance:**
+  - **Download:** sherpa-onnx's `scripts/moonshine/v2/run.sh` downloads the upstream quantized ORT models with `moonshine_voice.download --language en --model-arch 1` (Base) from `download.moonshine.ai`. It generates `tokens.txt` from `tokenizer.bin` and bundles `moonshine-ai/moonshine`'s LICENSE.
+  - **Pinning:** the upstream download isn't revision-pinned. The archive hash above is the fixed reference.
+- **Licence:** **MIT for the English models** (bundled LICENSE, section 1, "Copyright (c) 2025 Useful Sensors, Inc. (dba Moonshine AI)").
+  - **Redistribution** is allowed, keeping the copyright and permission notice.
+  - **Other languages** are under the non-commercial Moonshine Community Licence (section 2), which doesn't apply to this English model.
+
+### Kroko EN 2025-08-06 (optional): EXCLUDED
+- **Archive:** `…/asr-models/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06.tar.bz2`
+  - SHA-256 `c8676e5ff9ac2a85296e53ee0fd4d5fb1db6770e7a7647166eeafe349ade6834`
+  - 57.3 MB
+- **Files (FP32):** `encoder.onnx` 70.1 MB, `decoder.onnx`, `joiner.onnx`, `tokens.txt`.
+- **Technically compatible:** C ≡ Python.
+- **Licence not established:**
+  - The archive's README just says "See license at https://huggingface.co/Banafo/Kroko-ASR".
+  - That repo's `LICENSE` file is **empty (0 bytes) at every one of its 26 revisions**, from the early `.onnx` uploads in January 2025 to the current `.data` checkpoints. Its licence tag is "other / test".
+  - Its README says community models are **CC-BY-SA** (ShareAlike, which would impose obligations on a bundled app), but it describes the `.data` checkpoints. This `.onnx` artefact isn't among the repo's files.
+- **Status:** not admitted to the shortlist, and not benchmarked.

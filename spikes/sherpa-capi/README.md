@@ -14,6 +14,7 @@ make clean                 # remove build/ and third_party/ (never sources or re
 
 ## How it works
 
+- **Offline recognisers (W4 addendum):** `compat.c` `run_offline` and `compat_py.py` `run_offline` decode the whole clip at once with `OfflineNemoEncDecCtcModelConfig` (Parakeet) or `OfflineMoonshineModelConfig` with `merged_decoder` (Moonshine v2).
 - **`compat.c`:** reads a shared `bench/configs/<candidate>.json` with cJSON, fills the sherpa-onnx C config structs from it, and runs the fixed procedure:
   1. stream 100 ms chunks, decoding while the engine is ready
   2. handle endpoints
@@ -38,5 +39,6 @@ make clean                 # remove build/ and third_party/ (never sources or re
 | `compare-wheel-binaries` | **ALL IDENTICAL**: 5 candidates × 3 clips |
 | `compare-release-lib` | 4/5 identical. Zipformer has the same text but **one 40 ms timestamp difference** on clip 3, caused by the different ONNX Runtime 1.28.2 *build* in the release C library (proven by swapping in the wheel's ONNX Runtime) |
 | `compare-canonical-runtime` (W5 preflight) | **ALL IDENTICAL**: 5 candidates × 3 clips. Both processes loaded only the frozen binaries, which were verified by `DYLD_PRINT_LIBRARIES` and SHA-256 against `bench/runtime/` |
+| `compare-canonical-runtime` (W4 addendum, 2026-11-30) | **ALL IDENTICAL: 9 configs**, adding the keyword spotter's operating point, Parakeet TDT-CTC 110M and Moonshine v2 Base EN (both offline), and Kroko |
 
 Details, decisions and licences are in [`bench/models.md`](../../bench/models.md). The W5 runtime freeze is in [`bench/METHOD.md`](../../bench/METHOD.md).
