@@ -18,7 +18,11 @@ CJSON_URL := https://raw.githubusercontent.com/DaveGamble/cJSON/$(CJSON_TAG)
 CJSON_C_SHA := 75c51de8fa40ac9d7a99319c6330719bd692eb81c0a869265f3d4c682533f9b9
 CJSON_H_SHA := 0578cc29132912edbc88f83207a8fc76e5db3db0605497e909a9384ef3cc474b
 
-.PHONY: all compare compare-wheel-libs clean
+# W5 frozen runtime: the sherpa-onnx C API + ONNX Runtime from the sherpa-onnx-core
+# wheel, compiled against the wheel's own header and linked by rpath (no DYLD_*).
+WHEEL_PKG := $(shell "$(ROOT)/bench/.venv/bin/python" -c "import sherpa_onnx, os; print(os.path.dirname(sherpa_onnx.__file__))" 2>/dev/null)
+
+.PHONY: all compare compare-wheel-libs compare-canonical clean
 
 all: build/compat
 
@@ -39,6 +43,13 @@ build/compat: compat.c third_party/cJSON.c third_party/cJSON.h
 		compat.c third_party/cJSON.c -o $@ \
 		-L"$(SHERPA)/lib" -lsherpa-onnx-c-api -Wl,-rpath,"$(SHERPA)/lib"
 
+build/compat-canonical: compat.c third_party/cJSON.c third_party/cJSON.h
+	@test -f "$(WHEEL_PKG)/lib/libsherpa-onnx-c-api.dylib" || { echo "bench/.venv with sherpa-onnx 2.0.3 missing (see bench/README.md)"; exit 1; }
+	mkdir -p build
+	clang -O2 -std=c11 -Wall -Wextra -Ithird_party -I"$(WHEEL_PKG)/include" \
+		compat.c third_party/cJSON.c -o $@ \
+		-L"$(WHEEL_PKG)/lib" -lsherpa-onnx-c-api -Wl,-rpath,"$(WHEEL_PKG)/lib"
+
 compare: build/compat
 	"$(ROOT)/bench/.venv/bin/python" compare.py
 
@@ -46,6 +57,11 @@ compare: build/compat
 # Runtime bundled in the sherpa-onnx-core wheel (the binaries Python uses).
 compare-wheel-libs: build/compat
 	"$(ROOT)/bench/.venv/bin/python" compare.py --c-libs wheel
+
+# W5 preflight: C and Python both on the frozen runtime, loaded images verified.
+compare-canonical: build/compat-canonical
+	"$(ROOT)/bench/.venv/bin/python" "$(ROOT)/bench/tools/freeze_runtime.py" verify
+	"$(ROOT)/bench/.venv/bin/python" compare.py --c-libs canonical
 
 clean:
 	rm -rf build third_party

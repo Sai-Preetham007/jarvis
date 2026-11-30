@@ -6,6 +6,7 @@ This checks that the sherpa-onnx **C API**, which the future Windows app will us
 make                       # build build/compat (fetches cJSON 1.7.18, SHA-256 pinned)
 make compare               # C (vendor/ sherpa-onnx 2.0.3 release library) vs Python wheel
 make compare-wheel-libs    # C using the engine binaries bundled in the sherpa-onnx-core wheel
+make compare-canonical     # W5 frozen runtime: C built on the wheel's header + lib (rpath), loaded images checked
 make clean                 # remove build/ and third_party/ (never sources or results)
 ```
 
@@ -36,5 +37,6 @@ make clean                 # remove build/ and third_party/ (never sources or re
 |---|---|
 | `compare-wheel-binaries` | **ALL IDENTICAL**: 5 candidates × 3 clips |
 | `compare-release-lib` | 4/5 identical. Zipformer has the same text but **one 40 ms timestamp difference** on clip 3, caused by the different ONNX Runtime 1.28.2 *build* in the release C library (proven by swapping in the wheel's ONNX Runtime) |
+| `compare-canonical-runtime` (W5 preflight) | **ALL IDENTICAL**: 5 candidates × 3 clips. Both processes loaded only the frozen binaries, which were verified by `DYLD_PRINT_LIBRARIES` and SHA-256 against `bench/runtime/` |
 
-Details, decisions and licences are in [`bench/models.md`](../../bench/models.md).
+Details, decisions and licences are in [`bench/models.md`](../../bench/models.md). The W5 runtime freeze is in [`bench/METHOD.md`](../../bench/METHOD.md).

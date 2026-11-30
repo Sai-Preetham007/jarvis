@@ -26,6 +26,24 @@ bench/.venv/bin/pip install -r bench/requirements.txt
 
   Nothing is subtracted, and it works the same on macOS and Windows.
 
-## W5 / W6 (not started)
+## W5: speech benchmark (Mac)
 
-The benchmark method, dataset and thresholds are defined in the Phase 0 plan. W5 runs only the candidates marked COMPATIBLE in `models.md`.
+**[`METHOD.md`](METHOD.md)** is the frozen method. It was committed before the first run, and holds the runtime freeze, datasets, procedures, metrics, the statistical acceptance rule and the thresholds.
+
+| Path | What it is |
+|---|---|
+| `runtime/*.lock.json` | the frozen sherpa-onnx 2.0.3 native binaries (macOS ARM64, Windows x86-64); `tools/freeze_runtime.py freeze\|verify` |
+| `datasets/fetch.py` | downloads LibriSpeech dev-clean, DEMAND, EdAcc (Indian-English rows) and Svarah (with the owner's HF token), all pinned in `datasets/sources.lock.json` |
+| `datasets/build.py` | the synthetic sets (macOS voices), dictation sessions, noise mixes, the latency set and the idle mix; writes `manifest.csv` (committed) and the local audio and reference texts |
+| `datasets/commands-spoken-v1.json`, `datasets/wake-positives-v1.json` | the frozen spoken prompt lists |
+| `run.py` | the controller: `run.py --models compatible --set manifest.csv --repeats 3` |
+| `worker.py` | one fresh process per job; verifies the loaded engine binaries against the lock |
+| `score.py` | metrics, confidence bounds and verdicts → `results/results-<machine>-<date>.json` |
+| `jarvisbench/` | shared code: engines, decode procedures, process-tree monitor, statistics, text normalisation |
+| `recording/` | the kit for consented real-speaker recordings (the rows still marked "NOT MEASURED ON REAL SPEECH") |
+
+Raw per-item outputs stay local in `results/raw/`.
+
+## W6 (not started)
+
+The same `run.py` on the borrowed Windows laptop, using `runtime/sherpa-onnx-2.0.3-windows-x64.lock.json`.

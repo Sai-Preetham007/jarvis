@@ -3,3 +3,5 @@
 models/
 audio/
 __pycache__/
+# W5 raw per-item outputs (contain third-party transcripts); summaries are committed.
+results/raw/
