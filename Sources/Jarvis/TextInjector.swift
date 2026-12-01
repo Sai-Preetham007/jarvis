@@ -64,7 +64,7 @@ final class TextInjector {
         flush()
     }
 
-    private func tapKey(_ code: CGKeyCode, flags: CGEventFlags = []) {
+    func tapKey(_ code: CGKeyCode, flags: CGEventFlags = []) {
         post(keyCode: code, down: true, flags: flags)
         post(keyCode: code, down: false, flags: flags)
     }

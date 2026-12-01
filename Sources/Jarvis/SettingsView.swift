@@ -104,7 +104,7 @@ struct SettingsView: View {
                 .disabled(!settings.wakeWord)
                 Text("Say “Hey Jarvis”, then speak. Say “Stop Jarvis” or “Thanks Jarvis” to finish; those words aren't typed. While this is on, the mic stays open to listen (audio never leaves this Mac). When off, the mic stays closed until you press the hotkey.")
                     .font(.caption).foregroundStyle(.secondary)
-                Text("Commands: “open Spotify”, “switch to Chrome”, “set volume to 40”, “volume up”, “search Google for …”, “open Downloads”, “type …”. Quitting apps, restart, shut down and log out always ask first. With the hotkey: hold Shift, then hold the hotkey and speak a command.")
+                Text("Commands: “open Spotify”, “switch to Chrome”, “set volume to 40”, “volume up”, “search Google for …”, “open Downloads”, “new tab”, “new window”, “type …”. Quitting apps, restart, shut down and log out always ask first. With the hotkey: hold Shift, then hold the hotkey and speak a command.")
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("Wake word") }
 

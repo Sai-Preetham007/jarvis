@@ -17,10 +17,36 @@ final class VoiceCommands {
     func run(_ utterance: String) {
         let text = utterance.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { onFeedback?("Didn't hear a command"); return }
+        if let shortcut = Self.windowShortcut(text) {
+            injector.tapKey(shortcut.key, flags: .maskCommand)
+            onFeedback?(shortcut.message)
+            sound("Pop")
+            return
+        }
         let apps = InstalledApps.scan()
         Task.detached {
             let result = Self.route(text, apps: Array(apps.keys))
             await MainActor.run { self.handle(result, utterance: text, apps: apps) }
+        }
+    }
+
+    // MARK: New tab / new window (exact phrases only, sent to the app in front)
+
+    /// Not part of the router's frozen catalogue: a tiny separate layer. The WHOLE sentence
+    /// must be one of these phrases (optionally with "please" / "Jarvis" around it), so a
+    /// longer sentence that merely contains "new tab" never triggers anything.
+    private nonisolated static func windowShortcut(_ text: String) -> (key: CGKeyCode, message: String)? {
+        let words = text.lowercased()
+            .components(separatedBy: CharacterSet.letters.inverted)
+            .filter { !$0.isEmpty && !["please", "jarvis", "hey"].contains($0) }
+            .joined(separator: " ")
+        switch words {
+        case "new tab", "open new tab", "open a new tab", "open the new tab", "open another tab", "another tab", "new tab please":
+            return (17, "New tab") // T
+        case "new window", "open new window", "open a new window", "open another window":
+            return (45, "New window") // N
+        default:
+            return nil
         }
     }
 
