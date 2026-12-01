@@ -51,6 +51,13 @@ final class VoiceCommands {
             sound("Pop")
             return
         }
+        if let level = volumeLevel(text) {
+            appleScript("set volume output volume \(level)")
+            CommandLog.write(text, "OK", "Volume \(level)%")
+            onFeedback?("Volume \(level)%")
+            sound("Pop")
+            return
+        }
         if let delta = volumeChange(text) {
             changeVolume(by: delta)
             return
@@ -113,6 +120,18 @@ final class VoiceCommands {
         if verbs == ["mute"] { return true }
         if verbs == ["unmute"] || verbs == ["un", "mute"] { return false }
         return nil
+    }
+
+    /// "max volume", "full volume", "half volume", "minimum volume": a named level (0 / 50 / 100).
+    private func volumeLevel(_ text: String) -> Int? {
+        let ws = cleaned(text).lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        guard (2...6).contains(ws.count) else { return nil }
+        let levels: [String: Int] = ["max": 100, "maximum": 100, "full": 100, "highest": 100, "half": 50, "min": 0, "minimum": 0, "lowest": 0]
+        let glue: Set<String> = ["volume", "sound", "audio", "the", "set", "to", "at", "it", "please", "turn", "make", "my", "up", "down"]
+        let found = ws.compactMap { levels[$0] }
+        guard found.count == 1, ws.contains(where: { ["volume", "sound", "audio"].contains($0) }),
+              ws.allSatisfy({ levels[$0] != nil || glue.contains($0) }) else { return nil }
+        return found[0]
     }
 
     private func changeVolume(by delta: Int) {
