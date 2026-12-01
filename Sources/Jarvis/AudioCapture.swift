@@ -14,7 +14,7 @@ final class AudioCapture {
         let input = engine.inputNode
         // Echo cancellation (Apple's voice processing): what the Mac's own speakers play is
         // subtracted from the microphone, so music no longer drowns out your voice.
-        let wantsEcho = UserDefaults.standard.object(forKey: "echoCancellation") as? Bool ?? true
+        let wantsEcho = UserDefaults.standard.object(forKey: "echoCancellation") as? Bool ?? false
         if wantsEcho {
             do {
                 try input.setVoiceProcessingEnabled(true)

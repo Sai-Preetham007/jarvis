@@ -65,7 +65,7 @@ final class AppSettings: ObservableObject {
         showOverlay = d.object(forKey: "showOverlay") as? Bool ?? true
         wakeWord = d.object(forKey: "wakeWord") as? Bool ?? false
         wakeRunsCommands = d.object(forKey: "wakeRunsCommands") as? Bool ?? true
-        echoCancellation = d.object(forKey: "echoCancellation") as? Bool ?? true
+        echoCancellation = d.object(forKey: "echoCancellation") as? Bool ?? false
         duckWhileListening = d.object(forKey: "duckWhileListening") as? Bool ?? true
         followUpSeconds = d.object(forKey: "followUpSeconds") as? Double ?? 120
         silenceSeconds = d.object(forKey: "silenceSeconds") as? Double ?? 3
