@@ -5,17 +5,39 @@ import AVFoundation
 final class AudioCapture {
     private let engine = AVAudioEngine()
     private var running = false
+    private var voiceProcessing = false
 
     /// Called on the audio thread with a 0...1 loudness value, for the level meter.
     var onLevel: ((Float) -> Void)?
 
     func start(targetFormat: AVAudioFormat, onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
         let input = engine.inputNode
-        let inFormat = input.outputFormat(forBus: 0)
+        // Echo cancellation (Apple's voice processing): what the Mac's own speakers play is
+        // subtracted from the microphone, so music no longer drowns out your voice.
+        let wantsEcho = UserDefaults.standard.object(forKey: "echoCancellation") as? Bool ?? true
+        if wantsEcho {
+            do {
+                try input.setVoiceProcessingEnabled(true)
+                input.voiceProcessingOtherAudioDuckingConfiguration =
+                    AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)
+                voiceProcessing = true
+            } catch {
+                NSLog("Jarvis: echo cancellation unavailable: \(error.localizedDescription)")
+            }
+        }
+        var inFormat = input.outputFormat(forBus: 0)
+        var made = AVAudioConverter(from: inFormat, to: targetFormat)
+        if voiceProcessing, inFormat.sampleRate <= 0 || inFormat.channelCount == 0 || made == nil {
+            // This Mac's voice-processing format can't be used: go back to the plain microphone.
+            try? input.setVoiceProcessingEnabled(false)
+            voiceProcessing = false
+            inFormat = input.outputFormat(forBus: 0)
+            made = AVAudioConverter(from: inFormat, to: targetFormat)
+        }
         guard inFormat.sampleRate > 0, inFormat.channelCount > 0 else {
             throw JarvisError.noMicrophone
         }
-        guard let converter = AVAudioConverter(from: inFormat, to: targetFormat) else {
+        guard let converter = made else {
             throw JarvisError.audioFormat
         }
 
@@ -49,6 +71,10 @@ final class AudioCapture {
         guard running else { return }
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
+        if voiceProcessing {
+            try? engine.inputNode.setVoiceProcessingEnabled(false)
+            voiceProcessing = false
+        }
         running = false
     }
 

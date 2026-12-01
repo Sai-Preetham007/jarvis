@@ -175,6 +175,25 @@ enum VoiceGate {
         return trimmed.count > Int(ring.sampleRate * 0.3) ? trimmed : clip
     }
 
+    /// The audio of one spoken sentence (first word → last word, at most 6 s), for checking who said it.
+    static func utteranceClip(ring: AudioRing, words: [TimedWord]) -> [Float] {
+        guard let a = words.first?.start, let b = words.last?.end, b > a else { return [] }
+        let clip = ring.slice(from: a - 0.1, to: min(b + 0.1, a + 6))
+        let trimmed = VoiceMatch.trimSilence(clip, sampleRate: ring.sampleRate)
+        return trimmed.count > Int(ring.sampleRate * 0.3) ? trimmed : clip
+    }
+
+    /// Is this whole sentence in the owner's voice? Too-short clips can't be judged: `.unchecked`.
+    static func checkUtterance(ring: AudioRing?, words: [TimedWord], profile: VoiceProfile, threshold: Float) -> Verdict {
+        guard let embedder = SpeakerEmbedder.shared else { return .unchecked("voice model missing") }
+        guard let ring else { return .unchecked("no audio") }
+        let clip = utteranceClip(ring: ring, words: words)
+        guard clip.count >= Int(ring.sampleRate * 0.5) else { return .unchecked("too short to tell") }
+        guard let e = embedder.embed(clip, sampleRate: ring.sampleRate) else { return .unchecked("clip too short") }
+        let score = profile.score(e)
+        return score >= threshold ? .owner(score) : .stranger(score)
+    }
+
     static func check(ring: AudioRing?, words: [TimedWord], profile: VoiceProfile, threshold: Float) -> Verdict {
         checkAndEmbed(ring: ring, words: words, profile: profile, threshold: threshold).verdict
     }

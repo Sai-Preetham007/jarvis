@@ -30,6 +30,11 @@ final class AppSettings: ObservableObject {
     /// "Hey Jarvis, open Spotify": what follows the wake word is run as a command
     /// instead of being typed. (Shift + hotkey is always a command.)
     @Published var wakeRunsCommands: Bool { didSet { d.set(wakeRunsCommands, forKey: "wakeRunsCommands") } }
+    /// Subtract the Mac's own speaker sound from the microphone (Apple voice processing), so music
+    /// and videos don't drown out your voice. Read by AudioCapture at the start of each listening session.
+    @Published var echoCancellation: Bool { didSet { d.set(echoCancellation, forKey: "echoCancellation") } }
+    /// Turn the Mac's sound down while a "Hey Jarvis" command is being spoken, then put it back.
+    @Published var duckWhileListening: Bool { didSet { d.set(duckWhileListening, forKey: "duckWhileListening") } }
     /// After a voice command, keep listening this long for the next one without
     /// needing "Hey Jarvis" again. Each command restarts the countdown. 0 = off.
     @Published var followUpSeconds: Double { didSet { d.set(followUpSeconds, forKey: "followUpSeconds") } }
@@ -60,6 +65,8 @@ final class AppSettings: ObservableObject {
         showOverlay = d.object(forKey: "showOverlay") as? Bool ?? true
         wakeWord = d.object(forKey: "wakeWord") as? Bool ?? false
         wakeRunsCommands = d.object(forKey: "wakeRunsCommands") as? Bool ?? true
+        echoCancellation = d.object(forKey: "echoCancellation") as? Bool ?? true
+        duckWhileListening = d.object(forKey: "duckWhileListening") as? Bool ?? true
         followUpSeconds = d.object(forKey: "followUpSeconds") as? Double ?? 120
         silenceSeconds = d.object(forKey: "silenceSeconds") as? Double ?? 3
         voiceLock = d.object(forKey: "voiceLock") as? Bool ?? true

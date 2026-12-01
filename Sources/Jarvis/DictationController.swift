@@ -171,6 +171,61 @@ final class DictationController: ObservableObject {
         }
     }
 
+    /// "Only my voice" for a follow-up command (no "Hey Jarvis" to check): is this sentence in the
+    /// owner's voice? Without a saved voiceprint, or when the clip is too short to judge, it's allowed.
+    private func isOwnersSentence(_ sentence: String, words: [TimedWord]) -> Bool {
+        guard settings.voiceLock, let profile = voiceProfile else { return true }
+        // Short sentences score a little lower than the wake phrase, so the bar is a bit lower.
+        let threshold = settings.voiceStrictness.threshold - 0.05
+        switch VoiceGate.checkUtterance(ring: engine.recentAudio, words: words, profile: profile, threshold: threshold) {
+        case .owner(let s):
+            lastVoiceCheck = String(format: "Last command: your voice ✓ (match %.2f)", s)
+            return true
+        case .stranger(let s):
+            lastVoiceCheck = String(format: "Last command: ignored, not your voice (match %.2f)", s)
+            CommandLog.write(sentence, "IGNORED", String(format: "not your voice (match %.2f, needs %.2f)", s, threshold))
+            WakeDebug.log(String(format: "  follow-up ignored: not your voice, match %.2f (needs %.2f)", s, threshold))
+            return false
+        case .unchecked(let why):
+            WakeDebug.log("  follow-up voice check skipped (\(why)), allowed")
+            return true
+        }
+    }
+
+    // MARK: Lowering the music while a command is spoken
+
+    private var duckedFrom: Int?
+    private var duckedTo: Int?
+
+    private static func systemVolume() -> Int? {
+        var err: NSDictionary?
+        guard let d = NSAppleScript(source: "output volume of (get volume settings)")?.executeAndReturnError(&err), err == nil else { return nil }
+        return Int(d.int32Value)
+    }
+
+    private static func setSystemVolume(_ v: Int) {
+        var err: NSDictionary?
+        NSAppleScript(source: "set volume output volume \(v)")?.executeAndReturnError(&err)
+    }
+
+    private func duckMusic() {
+        guard settings.duckWhileListening, duckedFrom == nil, let v = Self.systemVolume(), v > 8 else { return }
+        let to = max(4, v / 4)
+        Self.setSystemVolume(to)
+        duckedFrom = v
+        duckedTo = to
+        // Safety net: never leave the Mac quiet if something goes wrong.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in MainActor.assumeIsolated { self?.restoreMusic() } }
+    }
+
+    /// Put the sound back, unless you changed it yourself meanwhile (e.g. "volume up" as the command).
+    private func restoreMusic() {
+        guard let from = duckedFrom, let to = duckedTo else { return }
+        duckedFrom = nil
+        duckedTo = nil
+        if let now = Self.systemVolume(), abs(now - to) <= 2 { Self.setSystemVolume(from) }
+    }
+
     private func rearmIfNeeded() {
         guard settings.wakeWord, !wakePaused, !userPaused, state == .idle, armTask == nil, Permissions.allGranted else { return }
         state = .armed
@@ -209,6 +264,7 @@ final class DictationController: ObservableObject {
             let sentence = transcript.text.trimmingCharacters(in: .whitespacesAndNewlines)
             transcript = Transcript()
             guard !sentence.isEmpty else { return }
+            guard isOwnersSentence(sentence, words: words) else { return }
             WakeDebug.log("  follow-up command: “\(sentence)”")
             commands.run(sentence)
             if !userPaused { followUpUntil = Self.now + settings.followUpSeconds }
@@ -252,6 +308,7 @@ final class DictationController: ObservableObject {
         dictationStartedAt = Self.now
         lastSpeechAt = Self.now
         sound("Tink")
+        if isCommand { duckMusic() }
         WakeDebug.log("  → DICTATION STARTED")
         debugSaveNextFinal = WakeDebug.saveDir != nil
         typeCurrent()
@@ -434,6 +491,7 @@ final class DictationController: ObservableObject {
         Task {
             await engine.stop()
             commit()
+            restoreMusic()
             state = .idle
             level = 0
             gesture.reset()
@@ -453,6 +511,7 @@ final class DictationController: ObservableObject {
         state = .finishing
         Task {
             await engine.cancel()
+            restoreMusic()
             if settings.insertMode == .live, !isCommand { injector.update(to: "") }
             isCommand = false
             transcript = Transcript()

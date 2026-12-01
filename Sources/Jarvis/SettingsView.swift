@@ -98,6 +98,8 @@ struct SettingsView: View {
                 Toggle("Always listen for “Hey Jarvis”", isOn: $settings.wakeWord)
                 Toggle("“Hey Jarvis” runs commands (instead of typing)", isOn: $settings.wakeRunsCommands)
                     .disabled(!settings.wakeWord)
+                Toggle("Hear me over music (cancel the Mac's own sound)", isOn: $settings.echoCancellation)
+                Toggle("Lower the music while I give a command", isOn: $settings.duckWhileListening)
                 Picker("Keep listening after a command", selection: $settings.followUpSeconds) {
                     Text("Off (say “Hey Jarvis” each time)").tag(0.0)
                     Text("30 seconds").tag(30.0)
