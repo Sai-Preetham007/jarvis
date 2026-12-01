@@ -166,6 +166,49 @@ final class VoiceCommands {
         return nil
     }
 
+    /// The address of the top web result, fetched directly (so no "Redirect Notice" page in between).
+    private nonisolated static func topResult(for query: String) async -> URL? {
+        guard let endpoint = URL(string: "https://html.duckduckgo.com/html/") else { return nil }
+        var req = URLRequest(url: endpoint, timeoutInterval: 8)
+        req.httpMethod = "POST"
+        req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15", forHTTPHeaderField: "User-Agent")
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        let enc = query.addingPercentEncoding(withAllowedCharacters: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? ""
+        req.httpBody = "q=\(enc)".data(using: .utf8)
+        guard let (data, _) = try? await URLSession.shared.data(for: req),
+              let html = String(data: data, encoding: .utf8),
+              let re = try? NSRegularExpression(pattern: "class=\"result__a\" href=\"([^\"]+)\""),
+              let m = re.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
+              let r = Range(m.range(at: 1), in: html) else { return nil }
+        var link = String(html[r]).replacingOccurrences(of: "&amp;", with: "&")
+        if link.hasPrefix("//") { link = "https:" + link }
+        // DuckDuckGo's redirect form: …/l/?uddg=<encoded target>
+        if let comps = URLComponents(string: link), let target = comps.queryItems?.first(where: { $0.name == "uddg" })?.value { link = target }
+        guard let url = URL(string: link), url.scheme == "https", let host = url.host, !host.hasSuffix("duckduckgo.com") else { return nil }
+        return url
+    }
+
+    private func openSite(_ url: URL?, query: String, newTabOpen: Bool) {
+        guard let url else {
+            CommandLog.write(heard, "FAILED", "no result for \(query)")
+            onFeedback?("Couldn't find \(query)")
+            sound("Basso")
+            return
+        }
+        if frontBrowser {
+            if !newTabOpen { injector.tapKey(17, flags: .maskCommand) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (newTabOpen ? 0 : 0.5)) { [injector] in
+                injector.paste(url.absoluteString)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { injector.tapKey(36) }
+            }
+        } else {
+            NSWorkspace.shared.open(url)
+        }
+        CommandLog.write(heard, "OK", "Opened \(url.host ?? url.absoluteString)")
+        onFeedback?("Opening \(url.host ?? query)")
+        sound("Pop")
+    }
+
     /// Known mis-hearings of names → what you meant. Add one per real mistake seen in the log.
     private static let spellingFixes: [(String, String)] = [
         ("wt schools", "W3 Schools"), ("w three schools", "W3 Schools"), ("w 3 schools", "W3 Schools"),
@@ -251,6 +294,16 @@ final class VoiceCommands {
 
     private func search(_ rawQuery: String, openTopResult: Bool = false) {
         let query = fixSpelling(rawQuery)
+        if openTopResult {
+            let newTabOpen = Date() < awaitingSearchUntil
+            awaitingSearchUntil = .distantPast
+            onFeedback?("Opening \(query)…")
+            Task.detached {
+                let url = await Self.topResult(for: query)
+                await MainActor.run { self.openSite(url, query: query, newTabOpen: newTabOpen) }
+            }
+            return
+        }
         let newTabAlreadyOpen = Date() < awaitingSearchUntil
         awaitingSearchUntil = .distantPast
         let enc = query.addingPercentEncoding(withAllowedCharacters: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? ""
