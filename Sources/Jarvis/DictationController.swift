@@ -40,6 +40,9 @@ final class DictationController: ObservableObject {
     /// Shift was held when the hotkey went down: the next hotkey session is a command.
     private var shiftAtPress = false
     private var feedbackTask: Task<Void, Never>?
+    /// You paused Jarvis's listening (⌃⌥P or the menu): no "Hey Jarvis", no follow-up commands.
+    /// The hold-to-talk hotkey still works. Not remembered across launches.
+    @Published private(set) var userPaused = false
     /// Until this time, a spoken sentence is a command with no "Hey Jarvis" needed.
     private var followUpUntil: TimeInterval = 0
     private var gesture = HotkeyGesture()
@@ -84,6 +87,7 @@ final class DictationController: ObservableObject {
             }
         }
         hotkey.onUp = { [weak self] in MainActor.assumeIsolated { self?.apply(self?.gesture.keyUp(at: Self.now)) } }
+        hotkey.onPauseKey = { [weak self] in MainActor.assumeIsolated { self?.togglePause() } }
         hotkey.onOtherKey = { [weak self] in MainActor.assumeIsolated { self?.apply(self?.gesture.otherKeyPressed()) } }
         restartHotkeyMonitor()
 
@@ -152,8 +156,22 @@ final class DictationController: ObservableObject {
         if settings.wakeWord { rearmIfNeeded() } else { disarm() }
     }
 
+    func togglePause() {
+        userPaused.toggle()
+        if userPaused {
+            followUpUntil = 0
+            disarm()
+            showFeedback("Jarvis paused: ⌃⌥P to resume")
+            sound("Pop")
+        } else {
+            rearmIfNeeded()
+            showFeedback("Jarvis listening again")
+            sound("Tink")
+        }
+    }
+
     private func rearmIfNeeded() {
-        guard settings.wakeWord, !wakePaused, state == .idle, armTask == nil, Permissions.allGranted else { return }
+        guard settings.wakeWord, !wakePaused, !userPaused, state == .idle, armTask == nil, Permissions.allGranted else { return }
         state = .armed
         transcript = Transcript()
         cancelRequested = false

@@ -49,6 +49,8 @@ final class HotkeyMonitor {
     var onDown: ((Bool) -> Void)?
     var onUp: (() -> Void)?
     var onOtherKey: (() -> Void)?
+    /// ⌃⌥P pressed: pause / resume Jarvis's listening.
+    var onPauseKey: (() -> Void)?
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
@@ -104,6 +106,14 @@ final class HotkeyMonitor {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
         case .keyDown:
             if event.getIntegerValueField(.eventSourceUserData) == TextInjector.eventMarker { return }
+            // ⌃⌥P (exactly Control + Option, nothing else held), ignoring key repeat.
+            let f = event.flags
+            if event.getIntegerValueField(.keyboardEventKeycode) == 35, f.contains(.maskControl), f.contains(.maskAlternate),
+               !f.contains(.maskCommand), !f.contains(.maskShift),
+               event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+                onPauseKey?()
+                return
+            }
             if isDown { onOtherKey?() }
         case .flagsChanged:
             let code = event.getIntegerValueField(.keyboardEventKeycode)

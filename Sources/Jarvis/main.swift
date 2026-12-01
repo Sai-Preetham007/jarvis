@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let settings = AppSettings()
     private lazy var controller = DictationController(settings: settings)
     private var statusItem: NSStatusItem!
+    private var pauseItem: NSMenuItem!
     private var overlay: OverlayPanel!
     private var settingsWindow: NSWindow?
     private var welcomeWindow: OnboardingWindow?
@@ -77,6 +78,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alwaysListenItem = NSMenuItem(title: "Always Listen for “Hey Jarvis”", action: #selector(toggleAlwaysListen), keyEquivalent: "")
         alwaysListenItem.target = self
         menu.addItem(alwaysListenItem)
+        pauseItem = NSMenuItem(title: "Pause Listening  (⌃⌥P)", action: #selector(togglePauseFromMenu), keyEquivalent: "")
+        pauseItem.target = self
+        menu.addItem(pauseItem)
         menu.addItem(.separator())
         let s = NSMenuItem(title: "Settings…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
         s.target = self
@@ -92,6 +96,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
     }
 
+    @objc private func togglePauseFromMenu() { controller.togglePause() }
+
     @objc private func toggleAlwaysListen() {
         settings.wakeWord.toggle()
         controller.wakeWordSettingChanged()
@@ -99,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         alwaysListenItem.state = settings.wakeWord ? .on : .off
+        pauseItem.title = controller.userPaused ? "Resume Listening  (⌃⌥P)" : "Pause Listening  (⌃⌥P)"
         controller.restartHotkeyMonitor()
         let hint = controller.hotkeyActive
             ? "Hold \(settings.hotkey.title) to talk · ⇧ Shift + it for a command" + (settings.wakeWord ? " · or say “Hey Jarvis”" : "")
