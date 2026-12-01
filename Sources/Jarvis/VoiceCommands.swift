@@ -268,8 +268,14 @@ final class VoiceCommands {
     private func screenTarget(_ utterance: String) -> String? {
         var words = cleaned(utterance).split(separator: " ").map(String.init)
         let low = { (w: String) in w.lowercased().trimmingCharacters(in: CharacterSet.letters.inverted) }
-        guard let first = words.first.map(low), ["play", "click", "select", "press", "tap"].contains(first) else { return nil }
-        words.removeFirst()
+        guard let first = words.first.map(low) else { return nil }
+        if ["play", "click", "select", "press", "tap"].contains(first) {
+            words.removeFirst()
+        } else if words.count <= 4, words.contains(where: { ["video", "videos"].contains(low($0)) }),
+                  Self.ordinal(words.joined(separator: " ")) != nil {
+            // "the second video", "video 2", "last video": a position on its own means "play it".
+            return words.joined(separator: " ")
+        } else { return nil }
         // Skip glue words, and the trailing "… song and play" / "… on YouTube".
         let glue: Set<String> = ["on", "the", "video", "song", "named", "called", "titled", "that", "is", "button", "link", "a", "this"]
         while let w = words.first, glue.contains(low(w)) { words.removeFirst() }
