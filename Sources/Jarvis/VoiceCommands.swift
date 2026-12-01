@@ -279,6 +279,18 @@ final class VoiceCommands {
     }
 
     private func screenClick(_ target: String) {
+        // "the second video", "the first one", "the top left": a position, not a title. Jarvis finds
+        // words on screen, so it must not guess: ask for the title instead of clicking the word "second".
+        let positional: Set<String> = ["first", "second", "third", "fourth", "fifth", "sixth", "last", "next", "previous",
+                                       "one", "two", "three", "four", "five", "top", "bottom", "left", "right", "middle",
+                                       "1st", "2nd", "3rd", "4th", "5th", "it", "this", "that", "thing", "result", "item"]
+        let ws = target.lowercased().components(separatedBy: CharacterSet.letters.union(.decimalDigits).inverted).filter { !$0.isEmpty }
+        if ws.allSatisfy({ positional.contains($0) }) {
+            CommandLog.write(heard, "REFUSED", "position, not a title: “\(target)”")
+            onFeedback?("Say the title, e.g. “play Dada Dhamaka”")
+            sound("Basso")
+            return
+        }
         if ScreenClick.isBlocked(target) {
             CommandLog.write(heard, "REFUSED", "won't click “\(target)” by voice")
             onFeedback?("I won't click that by voice")
