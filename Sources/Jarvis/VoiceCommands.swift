@@ -114,8 +114,12 @@ final class VoiceCommands {
             onFeedback?("Which one? \(c)")
             sound("Basso")
         } else {
-            if let name = websiteName(utterance) { search(name + " official site", openTopResult: true); return }
+            if let name = websiteName(utterance) { search(name, openTopResult: true); return }
             if let query = searchQuery(utterance) { search(query); return }
+            if tryChain(utterance, apps: apps) { return }
+            // "open W3 schools" (not an installed app) while a browser is in front: open that website.
+            if frontBrowser, (resolution["Unknown"] as? [String: Any])?["reason"] as? String == "NoMatch",
+               let name = bareOpenName(utterance) { search(name, openTopResult: true); return }
             let u = resolution["Unknown"] as? [String: Any]
             let hint = u?["hint"] as? String
             CommandLog.write(heard, "NOT_A_COMMAND", "\(u?["reason"] ?? "")")
@@ -162,7 +166,91 @@ final class VoiceCommands {
         return nil
     }
 
-    private func search(_ query: String, openTopResult: Bool = false) {
+    /// Known mis-hearings of names → what you meant. Add one per real mistake seen in the log.
+    private static let spellingFixes: [(String, String)] = [
+        ("wt schools", "W3 Schools"), ("w three schools", "W3 Schools"), ("w 3 schools", "W3 Schools"),
+        ("w3 school", "W3 Schools"), ("clot skills", "Claude skills"),
+    ]
+
+    private func fixSpelling(_ text: String) -> String {
+        var t = text
+        for (wrong, right) in Self.spellingFixes {
+            t = t.replacingOccurrences(of: wrong, with: right, options: [.caseInsensitive])
+        }
+        return t
+    }
+
+    /// "open W3 schools": a short name after "open" that the router didn't know as an app.
+    private func bareOpenName(_ utterance: String) -> String? {
+        let t = cleaned(utterance)
+        guard t.lowercased().hasPrefix("open ") else { return nil }
+        let name = String(t.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+        let words = name.split(separator: " ")
+        let banned: Set<String> = ["and", "or", "then", "it", "this", "that", "them"]
+        guard (1...5).contains(words.count), !words.contains(where: { banned.contains($0.lowercased()) }) else { return nil }
+        return name
+    }
+
+    // MARK: Chained commands ("go to Brave, open a new tab and open W3 schools")
+
+    private enum Plan { case ok, destructive, no }
+
+    /// Splits at "and"/"then"/a new command verb. A search keeps the rest of the sentence as its text.
+    private nonisolated static func splitChain(_ text: String) -> [String] {
+        let verbs = "open|go to|switch to|close|search|find|look up|google|volume|set|launch|start|quit|type"
+        guard let re = try? NSRegularExpression(pattern: "(?:,\\s*)?\\b(?:and then|and|then)\\b\\s*(?=\\b(?:\(verbs)|new tab|new window)\\b)|(?:,\\s*)?(?=\\b(?:\(verbs))\\b)",
+                                                options: [.caseInsensitive]) else { return [text] }
+        let ns = text as NSString
+        var parts: [String] = []
+        var curStart = 0
+        for m in re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            let loc = m.range.location, end = loc + m.range.length
+            if loc <= curStart { curStart = max(curStart, end); continue }
+            let rest = ns.substring(from: curStart).lowercased()
+            if ["search", "find", "look up", "look for", "google"].contains(where: { rest.hasPrefix($0) }) { break }
+            parts.append(ns.substring(with: NSRange(location: curStart, length: loc - curStart)))
+            curStart = end
+        }
+        parts.append(ns.substring(from: curStart))
+        return parts.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " .!?,…")) }.filter { !$0.isEmpty }
+    }
+
+    private func plan(_ part: String, apps: [String: URL]) -> Plan {
+        if Self.windowShortcut(part) != nil { return .ok }
+        if let r = Self.route(part, apps: Array(apps.keys))?["Action"] as? [String: Any] {
+            let kind = (r["action"] as? [String: Any])?.keys.first ?? ""
+            if r["destructive"] as? Bool == true || kind == "QuitApp" || kind == "Power" { return .destructive }
+            return kind == "TypeText" || kind == "RunRoutine" ? .no : .ok
+        }
+        return websiteName(part) != nil || searchQuery(part) != nil || bareOpenName(part) != nil ? .ok : .no
+    }
+
+    /// Runs the parts one after another, only if EVERY part is a safe command.
+    private func tryChain(_ utterance: String, apps: [String: URL]) -> Bool {
+        let parts = Self.splitChain(cleaned(utterance))
+        guard parts.count >= 2 else { return false }
+        for part in parts {
+            switch plan(part, apps: apps) {
+            case .ok: continue
+            case .destructive:
+                CommandLog.write(heard, "REFUSED", "chain contains a quit/power command: say it on its own")
+                onFeedback?("Say quit / restart / shut down on its own, not in a chain")
+                sound("Basso")
+                return true
+            case .no: return false
+            }
+        }
+        CommandLog.write(heard, "CHAIN", parts.joined(separator: " | "))
+        for (i, part) in parts.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 1.6) {
+                MainActor.assumeIsolated { self.run(part) }
+            }
+        }
+        return true
+    }
+
+    private func search(_ rawQuery: String, openTopResult: Bool = false) {
+        let query = fixSpelling(rawQuery)
         let newTabAlreadyOpen = Date() < awaitingSearchUntil
         awaitingSearchUntil = .distantPast
         let enc = query.addingPercentEncoding(withAllowedCharacters: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? ""
