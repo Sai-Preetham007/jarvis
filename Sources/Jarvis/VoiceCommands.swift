@@ -155,16 +155,35 @@ final class VoiceCommands {
     }
 
     /// "open W3 schools website", "go to Wikipedia site": the site's name → its top search result.
-    private func websiteName(_ utterance: String) -> String? {
-        let t = cleaned(utterance), lower = t.lowercased()
-        for lead in ["open ", "go to ", "take me to ", "visit "] where lower.hasPrefix(lead) {
-            for tail in [" website", " web site", " site", " web page", " webpage", " homepage"] where lower.hasSuffix(tail) {
-                let name = String(t.dropFirst(lead.count).dropLast(tail.count)).trimmingCharacters(in: .whitespaces)
-                return name.isEmpty ? nil : name
-            }
+    /// Pulls a site name out of: "open W3 schools website", "go to website Outlook", "open the
+    /// Outlook site", "visit Wikipedia". `needWord` = the sentence must say "website"/"site"/"page".
+    private func siteName(_ utterance: String, needWord: Bool) -> String? {
+        var words = cleaned(utterance).split(separator: " ").map(String.init)
+        let low = { (w: String) in w.lowercased().trimmingCharacters(in: CharacterSet.letters.inverted) }
+        // lead: open | go to | take me to | visit | launch
+        if words.count >= 3, ["go", "take"].contains(low(words[0])), ["to"].contains(low(words[1])) || low(words[1]) == "me" {
+            words.removeFirst(low(words[0]) == "take" ? 3 : 2)
+        } else if let w = words.first, ["open", "visit", "launch"].contains(low(w)) {
+            words.removeFirst()
+        } else { return nil }
+        var sawWord = false
+        let siteWords: Set<String> = ["website", "site", "webpage", "homepage", "page"]
+        let fillers: Set<String> = ["the", "a", "my", "web", "web-site"]
+        while let w = words.first, siteWords.contains(low(w)) || fillers.contains(low(w)) {
+            if siteWords.contains(low(w)) { sawWord = true }
+            words.removeFirst()
         }
-        return nil
+        while let w = words.last, siteWords.contains(low(w)) || low(w) == "web" {
+            if siteWords.contains(low(w)) { sawWord = true }
+            words.removeLast()
+        }
+        let banned: Set<String> = ["and", "or", "then", "it", "this", "that", "them"]
+        guard !needWord || sawWord, (1...5).contains(words.count),
+              !words.contains(where: { banned.contains(low($0)) }) else { return nil }
+        return words.joined(separator: " ")
     }
+
+    private func websiteName(_ utterance: String) -> String? { siteName(utterance, needWord: true) }
 
     /// The address of the top web result, fetched directly (so no "Redirect Notice" page in between).
     private nonisolated static func topResult(for query: String) async -> URL? {
@@ -224,15 +243,7 @@ final class VoiceCommands {
     }
 
     /// "open W3 schools": a short name after "open" that the router didn't know as an app.
-    private func bareOpenName(_ utterance: String) -> String? {
-        let t = cleaned(utterance)
-        guard t.lowercased().hasPrefix("open ") else { return nil }
-        let name = String(t.dropFirst(5)).trimmingCharacters(in: .whitespaces)
-        let words = name.split(separator: " ")
-        let banned: Set<String> = ["and", "or", "then", "it", "this", "that", "them"]
-        guard (1...5).contains(words.count), !words.contains(where: { banned.contains($0.lowercased()) }) else { return nil }
-        return name
-    }
+    private func bareOpenName(_ utterance: String) -> String? { siteName(utterance, needWord: false) }
 
     // MARK: Chained commands ("go to Brave, open a new tab and open W3 schools")
 
