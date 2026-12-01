@@ -380,8 +380,8 @@ final class VoiceCommands {
 
     /// Splits at "and"/"then"/a new command verb. A search keeps the rest of the sentence as its text.
     private nonisolated static func splitChain(_ text: String) -> [String] {
-        let verbs = "open|go to|switch to|close|search|find|look up|google|volume|set|launch|start|quit|type"
-        guard let re = try? NSRegularExpression(pattern: "(?:,\\s*)?\\b(?:and then|and|then)\\b\\s*(?=\\b(?:\(verbs)|new tab|new window)\\b)|(?:,\\s*)?(?=\\b(?:\(verbs))\\b)",
+        let verbs = "open|go to|switch to|close|search|find|look up|google|volume|set|launch|start|quit|type|play"
+        guard let re = try? NSRegularExpression(pattern: "(?:,\\s*)?\\b(?:and then|and|then)\\b\\s*(?=\\b(?:\(verbs)|new tab|new window)\\b)|(?:,\\s*)?(?=\\b(?:\(verbs))\\b)|(?:,\\s*)?(?=\\b(?:the\\s+)?(?:first|second|third|fourth|fifth|last|\\d+(?:st|nd|rd|th)?)\\s+(?:video|one)\\b|\\bvideo\\s+(?:number\\s+)?\\d+\\b)",
                                                 options: [.caseInsensitive]) else { return [text] }
         let ns = text as NSString
         var parts: [String] = []
@@ -395,7 +395,15 @@ final class VoiceCommands {
             curStart = end
         }
         parts.append(ns.substring(from: curStart))
-        return parts.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " .!?,…")) }.filter { !$0.isEmpty }
+        // A cut can leave a lone "play" / "the": glue it back onto what follows ("play" + "the" + "last video").
+        var merged: [String] = []
+        var carry = ""
+        for raw in parts.map({ $0.trimmingCharacters(in: CharacterSet(charactersIn: " .!?,…")) }) where !raw.isEmpty {
+            let t = carry.isEmpty ? raw : carry + " " + raw
+            if ["the", "play", "play the", "a"].contains(t.lowercased()) { carry = t } else { merged.append(t); carry = "" }
+        }
+        if !carry.isEmpty { merged.append(carry) }
+        return merged
     }
 
     private func plan(_ part: String, apps: [String: URL]) -> Plan {
