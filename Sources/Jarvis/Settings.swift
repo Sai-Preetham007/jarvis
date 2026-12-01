@@ -30,6 +30,9 @@ final class AppSettings: ObservableObject {
     /// "Hey Jarvis, open Spotify": what follows the wake word is run as a command
     /// instead of being typed. (Shift + hotkey is always a command.)
     @Published var wakeRunsCommands: Bool { didSet { d.set(wakeRunsCommands, forKey: "wakeRunsCommands") } }
+    /// After a voice command, keep listening this long for the next one without
+    /// needing "Hey Jarvis" again. Each command restarts the countdown. 0 = off.
+    @Published var followUpSeconds: Double { didSet { d.set(followUpSeconds, forKey: "followUpSeconds") } }
     /// After "Hey Jarvis", stop once you've been quiet this long.
     @Published var silenceSeconds: Double { didSet { d.set(silenceSeconds, forKey: "silenceSeconds") } }
     /// Only the enrolled owner's voice can start dictation with "Hey Jarvis".
@@ -57,6 +60,7 @@ final class AppSettings: ObservableObject {
         showOverlay = d.object(forKey: "showOverlay") as? Bool ?? true
         wakeWord = d.object(forKey: "wakeWord") as? Bool ?? false
         wakeRunsCommands = d.object(forKey: "wakeRunsCommands") as? Bool ?? true
+        followUpSeconds = d.object(forKey: "followUpSeconds") as? Double ?? 120
         silenceSeconds = d.object(forKey: "silenceSeconds") as? Double ?? 3
         voiceLock = d.object(forKey: "voiceLock") as? Bool ?? true
         voiceStrictness = VoiceStrictness(rawValue: d.string(forKey: "voiceStrictness") ?? "") ?? .balanced

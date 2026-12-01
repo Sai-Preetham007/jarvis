@@ -40,6 +40,8 @@ final class DictationController: ObservableObject {
     /// Shift was held when the hotkey went down: the next hotkey session is a command.
     private var shiftAtPress = false
     private var feedbackTask: Task<Void, Never>?
+    /// Until this time, a spoken sentence is a command with no "Hey Jarvis" needed.
+    private var followUpUntil: TimeInterval = 0
     private var gesture = HotkeyGesture()
     private var trigger: Trigger = .hotkey
     private var stopRequested = false
@@ -183,6 +185,16 @@ final class DictationController: ObservableObject {
         WakeDebug.log("heard \(isFinal ? "✓ final" : "~ interim"): “…\(WakeDebug.lastWords(text))”  mic last 1s: \(WakeDebug.level(engine.recentAudio?.last(1) ?? []))")
         transcript.apply(text, isFinal: isFinal)
         let wakes = WakePhrase.count(in: transcript.text)
+        // Follow-up window: right after a command, the next sentence is a command too.
+        if wakes == 0, isFinal, Self.now < followUpUntil, settings.wakeRunsCommands {
+            let sentence = transcript.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            transcript = Transcript()
+            guard !sentence.isEmpty else { return }
+            WakeDebug.log("  follow-up command: “\(sentence)”")
+            commands.run(sentence)
+            followUpUntil = Self.now + settings.followUpSeconds
+            return
+        }
         if wakes > rejectedWakes {
             // A "Hey Jarvis" not checked yet (the newest one).
             WakeDebug.log("  WAKE PHRASE #\(wakes) heard  words: \(WakeDebug.words(words))")
@@ -481,6 +493,8 @@ final class DictationController: ObservableObject {
         if isCommand {
             isCommand = false
             commands.run(text)
+            // Started by "Hey Jarvis": stay ready for the next command for a while.
+            if trigger == .voice, !text.isEmpty { followUpUntil = Self.now + settings.followUpSeconds }
             return
         }
         switch settings.insertMode {

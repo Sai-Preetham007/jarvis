@@ -98,6 +98,14 @@ struct SettingsView: View {
                 Toggle("Always listen for “Hey Jarvis”", isOn: $settings.wakeWord)
                 Toggle("“Hey Jarvis” runs commands (instead of typing)", isOn: $settings.wakeRunsCommands)
                     .disabled(!settings.wakeWord)
+                Picker("Keep listening after a command", selection: $settings.followUpSeconds) {
+                    Text("Off (say “Hey Jarvis” each time)").tag(0.0)
+                    Text("30 seconds").tag(30.0)
+                    Text("1 minute").tag(60.0)
+                    Text("2 minutes").tag(120.0)
+                    Text("5 minutes").tag(300.0)
+                }
+                .disabled(!settings.wakeWord || !settings.wakeRunsCommands)
                 Picker("Stop after silence", selection: $settings.silenceSeconds) {
                     ForEach([2.0, 3.0, 5.0, 8.0, 12.0], id: \.self) { Text("\(Int($0)) seconds").tag($0) }
                 }
