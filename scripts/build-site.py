@@ -9,6 +9,7 @@
                      data URIs, for the claude.ai preview (it can't load files as fonts).
 """
 import base64
+import json
 import pathlib
 import shutil
 import sys
@@ -36,6 +37,102 @@ def font_css(src_for):
         f'font-display: swap; src: url({src_for(f)}) format("woff2"); }}'
         for fam, w, f in FONTS
     )
+
+
+def esc(t):
+    return (t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+COMMANDS_CSS = """<style>
+.doc-hero { padding-block: clamp(7rem, 12vw, 10rem) clamp(1.5rem, 3vw, 2.5rem); }
+.doc-hero h1 { font-size: var(--step-3); max-width: 16ch; }
+.doc-hero .lede { margin-top: 1.2rem; }
+.doc-meta { margin-top: 1rem; font: 500 0.78rem/1 var(--mono); letter-spacing: 0.08em; color: var(--muted); }
+.toc { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.6rem; }
+.toc a { text-decoration: none; padding: .45rem .85rem; border-radius: 99px; background: rgba(255,255,255,.06); border: 1px solid var(--edge); font-size: .9rem; color: var(--muted); }
+.toc a:hover { color: var(--ink); border-color: var(--lilac); }
+.doc-sec { padding-block: clamp(1.2rem, 2.5vw, 2rem); scroll-margin-top: 5.5rem; }
+.doc-sec h2 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); margin-bottom: 1rem; }
+.doc-card { background: var(--glass); border: 1px solid var(--edge); box-shadow: var(--shine); border-radius: 18px; padding: clamp(1rem, 2.4vw, 1.6rem); }
+.doc-card table { width: 100%; border-collapse: collapse; }
+.doc-card th { text-align: left; font: 500 0.72rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--lilac); padding: .4rem .8rem .8rem 0; }
+.doc-card td { padding: .75rem .8rem .75rem 0; border-top: 1px solid var(--line); vertical-align: top; }
+.doc-card td:first-child { color: var(--ink); font-weight: 500; width: 52%; }
+.doc-card td:last-child { color: var(--muted); }
+.doc-note { margin-top: 1rem; color: var(--muted); font-size: .98rem; max-width: 72ch; }
+.doc-list { margin: 0; padding-left: 1.2rem; display: grid; gap: .7rem; }
+.doc-list li::marker { color: var(--lilac); }
+.doc-quote { margin: 0 0 .8rem; padding: .9rem 1.1rem; border-left: 3px solid var(--lilac); background: rgba(255,255,255,.04); border-radius: 0 12px 12px 0; font-size: 1.05rem; }
+@media (max-width: 720px) {
+  .doc-card thead { display: none; }
+  .doc-card tr, .doc-card td { display: block; width: 100% !important; }
+  .doc-card td { padding: .2rem 0; border: 0; }
+  .doc-card tr { padding: .75rem 0; border-top: 1px solid var(--line); }
+}
+</style>"""
+
+
+def render_section(sec):
+    out = [f'<section class="doc-sec" id="{sec["id"]}"><div class="wrap"><h2>{esc(sec["title"])}</h2>']
+    kind = sec["kind"]
+    if kind == "table":
+        out.append('<div class="doc-card"><table><thead><tr>'
+                   + "".join(f"<th>{esc(c)}</th>" for c in sec["cols"]) + "</tr></thead><tbody>")
+        for row in sec["rows"]:
+            out.append("<tr>" + "".join(f"<td>{esc(c)}</td>" for c in row) + "</tr>")
+        out.append("</tbody></table></div>")
+    elif kind in ("steps", "bullets"):
+        tag = "ol" if kind == "steps" else "ul"
+        out.append(f'<div class="doc-card"><{tag} class="doc-list">'
+                   + "".join(f"<li>{esc(i)}</li>" for i in sec["items"]) + f"</{tag}></div>")
+    elif kind == "quotes":
+        out.append("".join(f'<p class="doc-quote">{esc(i)}</p>' for i in sec["items"]))
+    if sec.get("note"):
+        out.append(f'<p class="doc-note">{esc(sec["note"])}</p>')
+    out.append("</div></section>")
+    return "".join(out)
+
+
+def write_commands_page(head_part):
+    data = json.loads((SRC / "commands.json").read_text())
+    head = head_part.replace("<title>Jarvis for Mac</title>", f"<title>{esc(data['title'])} · Jarvis for Mac</title>", 1)
+    toc = "".join(f'<a href="#{s["id"]}">{esc(s["title"])}</a>' for s in data["sections"])
+    body = f"""<nav class="nav" aria-label="Main"><div class="wrap">
+<a class="brand" href="index.html"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis</a>
+<div class="nav-links"><a href="index.html#how">How it works</a><a href="index.html#voice">Only your voice</a><a href="index.html#privacy">Privacy</a><a href="commands.html">Voice commands</a><a href="index.html#faq">FAQ</a></div>
+<a class="btn btn-primary" href="index.html#pricing">Download free</a></div></nav>
+<div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="dots"></i></div>
+<main>
+<header class="doc-hero"><div class="wrap">
+<span class="eyebrow">Guide</span>
+<h1>{esc(data['title'])}</h1>
+<p class="lede">{esc(data['intro'])}</p>
+<p class="doc-meta">GUIDE VERSION {esc(data['guide_version'])} · JARVIS FOR MAC</p>
+<nav class="toc" aria-label="On this page">{toc}</nav>
+</div></header>
+{"".join(render_section(s) for s in data["sections"])}
+</main>
+<footer><div class="wrap"><a class="brand" href="index.html"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis</a>
+<span>© 2026 Jarvis. Speech recognition by Apple, on-device.</span></div></footer>"""
+    desc = "Everything you can say to Jarvis on your Mac: open apps, search, play videos and music, control the volume and more."
+    doc = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="{desc}">
+<meta name="theme-color" content="#0E0D24">
+<link rel="canonical" href="{SITE_URL}commands.html">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<style>html{{-webkit-text-size-adjust:100%}} body{{margin:0}} [hidden]{{display:none!important}}</style>
+{head}{COMMANDS_CSS}</head>
+<body>
+{body}
+</body>
+</html>
+"""
+    (DOCS / "commands.html").write_text(doc)
+    print(f"docs/commands.html: {len(data['sections'])} sections")
 
 
 def main():
@@ -87,6 +184,9 @@ def main():
         shutil.copy(f, DOCS / "fonts" / f.name)
     total = sum(p.stat().st_size for p in DOCS.rglob("*") if p.is_file())
     print(f"docs/: {len(list(DOCS.rglob('*.*')))} files, {total / 1024:.0f} KB")
+
+    # --- Voice commands page (docs/commands.html), generated from website/commands.json -----------
+    write_commands_page(head_part)
 
     # --- claude.ai preview: fragment with embedded fonts -------------------------------
     if len(sys.argv) > 1:
