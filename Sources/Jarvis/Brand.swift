@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Product name, copy and visual style shared by the welcome guide, Settings and overlay.
 enum Brand {
-    static let name = "Jarvis"
+    /// "Jarvis Dictate" (from Info.plist); the voice-control app is a separate product, "Jarvis Control".
+    static let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Jarvis Dictate"
     static let tagline = "Talk. It types."
     static let pitch = "Real-time voice dictation for every app on your Mac. Private, offline, and tuned to your voice."
 

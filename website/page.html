@@ -1,4 +1,4 @@
-<title>Jarvis for Mac</title>
+<title>Jarvis Dictate for Mac</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <!-- Fonts are stored with the site (scripts/build-site.py fills this in): no third-party font server. -->
 <script>document.documentElement.classList.add("js");</script>
@@ -330,8 +330,9 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: 
 
 <nav class="nav" aria-label="Main">
   <div class="wrap">
-    <a class="brand" href="#top"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis</a>
+    <a class="brand" href="#top"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis Dictate</a>
     <div class="nav-links">
+      <a href="../">All apps</a>
       <a href="#how">How it works</a>
       <a href="#voice">Only your voice</a>
       <a href="#privacy">Privacy</a>
@@ -377,10 +378,10 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: 
         <h1>Talk. <span class="grad">It types.</span><span class="caret" aria-hidden="true"></span></h1>
         <p class="lede">Jarvis turns your voice into text in any app on your Mac, word by word while you speak. It runs entirely on your Mac and answers only to your voice.</p>
         <div class="hero-ctas">
-          <a class="btn btn-primary btn-lg" href="#pricing" data-buy><svg class="ico"><use href="#i-down"/></svg>Download Jarvis free</a>
+          <a class="btn btn-primary btn-lg" href="#pricing" data-buy><svg class="ico"><use href="#i-down"/></svg>Download Jarvis Dictate free</a>
           <a class="btn btn-ghost btn-lg" href="#how">See how it works</a>
         </div>
-        <p class="req">Free · Version 1.1 · 40 MB · Apple silicon Macs · macOS 26 or later</p>
+        <p class="req">Free · Version {{DICTATE_VERSION}} · 40 MB · Apple silicon Macs · macOS 26 or later</p>
       </div>
 
       <div class="stage">
@@ -543,8 +544,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: 
           <div class="price grad">Free<small>for everyone</small></div>
           <p class="lede">Every feature, free. No subscription, no trial, no account and no credit card.</p>
           <div style="display: grid; gap: 0.6rem; justify-items: start;">
-            <a class="btn btn-primary btn-lg" href="#pricing" data-buy id="buyBtn"><svg class="ico"><use href="#i-down"/></svg>Download Jarvis</a>
-            <p class="checkout-note" id="buyNote" aria-live="polite">Jarvis.dmg · Version 1.1 · <a href="https://github.com/Sai-Preetham007/jarvis/releases/latest">Release notes</a></p>
+            <a class="btn btn-primary btn-lg" href="#pricing" data-buy id="buyBtn"><svg class="ico"><use href="#i-down"/></svg>Download Jarvis Dictate</a>
+            <p class="checkout-note" id="buyNote" aria-live="polite">{{DICTATE_DMG}} · Version {{DICTATE_VERSION}} · <a href="{{DICTATE_NOTES_URL}}">Release notes</a></p>
           </div>
         </div>
         <ul class="includes">
@@ -564,9 +565,13 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: 
       <div class="head reveal">
         <span class="eyebrow">Questions</span>
         <h2>Before you download</h2>
-        <p class="lede">Anything else? The <a href="https://github.com/Sai-Preetham007/jarvis/releases/latest">release notes</a> cover what's new in each version.</p>
+        <p class="lede">Anything else? The <a href="{{DICTATE_NOTES_URL}}">release notes</a> cover what's new in each version.</p>
       </div>
       <div class="faq">
+        <details class="reveal">
+          <summary>Can it open apps or control my Mac by voice?</summary>
+          <p>No. Jarvis Dictate only types what you say, where your cursor is. It never launches apps or changes system settings, so it asks for the fewest permissions. If you want voice control of your Mac, that's a separate app, <a href="../control/">Jarvis Control</a>.</p>
+        </details>
         <details class="reveal">
           <summary>Is it really free?</summary>
           <p>Yes. Jarvis is free for everyone right now, with every feature included. There's no subscription, no trial period and nothing to pay.</p>
@@ -606,14 +611,14 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: 
 
 <footer>
   <div class="wrap">
-    <a class="brand" href="#top"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis</a>
+    <a class="brand" href="#top"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis Dictate</a>
     <span>© 2026 Jarvis. Speech recognition by Apple, on-device.</span>
   </div>
 </footer>
 
 <script>
 // Paste the download link here (for example a GitHub release page) to turn on the Download button.
-const DOWNLOAD_URL = "https://github.com/Sai-Preetham007/jarvis/releases/latest/download/Jarvis.dmg";
+const DOWNLOAD_URL = "{{DICTATE_DMG_URL}}";
 
 (function () {
   const btn = document.getElementById("buyBtn");

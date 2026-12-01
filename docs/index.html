@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Free voice dictation for Mac. Talk, and your words appear in any app while you speak. Private, offline, and it answers only to your voice.">
+<meta name="description" content="Two separate voice apps for Mac: Jarvis Dictate types what you say, Jarvis Control also runs your Mac by voice.">
 <meta name="theme-color" content="#0E0D24">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Jarvis for Mac: Talk. It types.">
-<meta property="og:description" content="Free voice dictation for Mac. Talk, and your words appear in any app while you speak. Private, offline, and it answers only to your voice.">
+<meta property="og:title" content="Jarvis for Mac: voice typing and voice control">
+<meta property="og:description" content="Two separate voice apps for Mac: Jarvis Dictate types what you say, Jarvis Control also runs your Mac by voice.">
 <meta property="og:url" content="https://sai-preetham007.github.io/jarvis/">
 <meta property="og:image" content="https://sai-preetham007.github.io/jarvis/img/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -17,7 +17,7 @@
 <link rel="preload" href="fonts/instrument-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/familjen-grotesk-700.woff2" as="font" type="font/woff2" crossorigin>
 <style>html{-webkit-text-size-adjust:100%} body{margin:0} [hidden]{display:none!important}</style>
-<title>Jarvis for Mac</title>
+<title>Jarvis for Mac: voice typing and voice control</title>
 <!-- Fonts are stored with the site (scripts/build-site.py fills this in): no third-party font server. -->
 <script>document.documentElement.classList.add("js");</script>
 <style>
@@ -354,448 +354,68 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: 
 
 </head>
 <body>
-<nav class="nav" aria-label="Main">
-  <div class="wrap">
-    <a class="brand" href="#top"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis</a>
-    <div class="nav-links">
-      <a href="#how">How it works</a>
-      <a href="#voice">Only your voice</a>
-      <a href="#privacy">Privacy</a>
-      <a href="#pricing">Download</a>
-      <a href="#faq">FAQ</a>
-    </div>
-    <a class="btn btn-primary" href="#pricing" data-buy>Download free</a>
-  </div>
-</nav>
-
+<nav class="nav" aria-label="Main"><div class="wrap">
+<a class="brand" href="./"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis</a>
+<div class="nav-links"><a href="dictate/">Jarvis Dictate</a><a href="control/">Jarvis Control</a><a href="#compare">Compare</a></div>
+<a class="btn btn-primary" href="#apps">Choose your app</a></div></nav>
 <div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="dots"></i></div>
-
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-key" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
-  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
-  <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.2 2.8 2.8L16 9.5"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
-  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M3 3l18 18"/></symbol>
-  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></symbol>
-  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
-  <symbol id="i-offline" viewBox="0 0 24 24"><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 6.2-.6M5 12.9a10 10 0 0 1 4.3-2.6M19 12.9a10 10 0 0 0-2.6-1.8M2 8.8A15 15 0 0 1 6 6.3M22 8.8A15 15 0 0 0 11 5M12 20h.01"/></symbol>
-  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5v14l12-7Z"/></symbol>
-  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></symbol>
-</svg>
-
 <main id="top">
-  <header class="hero">
-    <div class="floor" aria-hidden="true"><div class="floor-grid"></div></div>
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-        <div class="hero-brand">
-          <div class="logo-stage in-hero" aria-hidden="true">
-            <span class="logo-glow"></span>
-            <picture><source srcset="img/logo-still.webp" media="(prefers-reduced-motion: reduce)"><img class="price-icon" src="img/logo-loop.webp" width="150" height="150" alt="" decoding="async"></picture>
-          </div>
-          <div class="hero-tags">
-            <span class="listening" aria-hidden="true"><i><b></b><b></b><b></b><b></b><b></b></i>Voice AI · Listening</span>
-            <span class="badge"><i></i>Voice dictation for macOS</span>
-          </div>
-        </div>
-        <h1>Talk. <span class="grad">It types.</span><span class="caret" aria-hidden="true"></span></h1>
-        <p class="lede">Jarvis turns your voice into text in any app on your Mac, word by word while you speak. It runs entirely on your Mac and answers only to your voice.</p>
-        <div class="hero-ctas">
-          <a class="btn btn-primary btn-lg" href="#pricing" data-buy><svg class="ico"><use href="#i-down"/></svg>Download Jarvis free</a>
-          <a class="btn btn-ghost btn-lg" href="#how">See how it works</a>
-        </div>
-        <p class="req">Free · Version 1.1 · 40 MB · Apple silicon Macs · macOS 26 or later</p>
-      </div>
-
-      <div class="stage">
-        <div class="scene" id="scene">
-          <figure class="demo" aria-label="Example: Jarvis typing a dictated message">
-            <div class="demo-bar"><i></i><i></i><i></i><span>Message to #launch</span></div>
-            <div class="demo-body">
-              <div class="msg-meta">You are typing in any app. Jarvis is doing the typing.</div>
-              <p class="msg" id="msg">Quick update: the build is ready and the release notes are in the shared folder. Let's ship on Friday.<span class="caret" aria-hidden="true"></span></p>
-              <div class="pill" aria-hidden="true">
-                <div class="bars" id="bars"><b></b><b></b><b></b><b></b><b></b></div>
-                <div class="pill-text" id="pillText">Listening…</div>
-                <div class="pill-hint">“Thanks Jarvis” to finish</div>
-              </div>
-            </div>
-            <figcaption class="demo-caption">Words appear while you talk. A word it isn't sure of yet shows like <em>this</em> and fixes itself a moment later.</figcaption>
-          </figure>
-          <div class="chip c1" aria-hidden="true"><div><span class="icon3d xs"><svg class="ico"><use href="#i-shield"/></svg></span><span>Voice matched<small>You · 0.84</small></span></div></div>
-          <div class="chip c2" aria-hidden="true"><div><kbd>Right ⌥</kbd><span>Hold to talk<small>or say “Hey Jarvis”</small></span></div></div>
-          <div class="chip c3" aria-hidden="true"><div><span class="icon3d xs"><svg class="ico"><use href="#i-offline"/></svg></span><span>Works offline<small>0 servers</small></span></div></div>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <section id="how" style="padding-top: clamp(2rem, 5vw, 4rem);">
-    <div class="wrap">
-      <div class="head center reveal">
-        <span class="eyebrow">How it works</span>
-        <h2>Start with a key or with your voice.</h2>
-      </div>
-      <div class="ways-grid">
-        <div class="tilt reveal" data-tilt><article class="card way">
-          <span class="icon3d"><svg class="ico"><use href="#i-key"/></svg></span>
-          <span class="eyebrow">With a key</span>
-          <div class="say">Hold <kbd>Right ⌥</kbd> and talk</div>
-          <p>Let go and you're done. Or tap once to start and tap again to stop. You can pick another key in Settings.</p>
-        </article></div>
-        <div class="tilt reveal" data-tilt style="--d: .1s"><article class="card way">
-          <span class="icon3d"><svg class="ico"><use href="#i-mic"/></svg></span>
-          <span class="eyebrow">Hands-free</span>
-          <div class="say">“Hey Jarvis, …”</div>
-          <p>Everything you say after the wake phrase is typed where your cursor is. “Hey Jarvis” itself never is.</p>
-        </article></div>
-        <div class="tilt reveal" data-tilt style="--d: .2s"><article class="card way">
-          <span class="icon3d"><svg class="ico"><use href="#i-done"/></svg></span>
-          <span class="eyebrow">To finish</span>
-          <div class="say">“Thanks Jarvis”</div>
-          <p>Ends dictation right away and isn't typed. Or just stop talking: Jarvis finishes after a few seconds of quiet.</p>
-        </article></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="voice" style="padding-top: 0;">
-    <div class="wrap voice-grid">
-      <div>
-        <div class="head reveal">
-          <span class="eyebrow">Only your voice</span>
-          <h2>Your colleague says “Hey Jarvis”. <span class="grad">Nothing happens.</span></h2>
-          <p class="lede">The first time you open Jarvis, you say “Hey Jarvis” five times. Jarvis keeps a voiceprint on your Mac and checks it every time it hears the wake phrase.</p>
-        </div>
-        <div class="voice-points">
-          <div class="reveal"><span class="icon3d sm"><svg class="ico"><use href="#i-tv"/></svg></span><div><h3>Ignores the TV and video calls</h3><p>A voice from a meeting, a podcast or the next desk doesn't match yours, so Jarvis stays quiet.</p></div></div>
-          <div class="reveal" style="--d: .08s"><span class="icon3d sm"><svg class="ico"><use href="#i-zap"/></svg></span><div><h3>Checked in about 10 milliseconds</h3><p>The check runs on your Mac before a single word is typed. You won't notice it.</p></div></div>
-          <div class="reveal" style="--d: .16s"><span class="icon3d sm"><svg class="ico"><use href="#i-users"/></svg></span><div><h3>Each person sets up their own</h3><p>Two people on one Mac each record their own voice in their own account. You can test it, record again or switch it off in Settings.</p></div></div>
-        </div>
-      </div>
-
-      <div class="voice-visual tilt reveal" data-tilt style="--d: .1s">
-        <figure class="scale card" aria-label="Voice match scores: you 0.84; other voices 0.17 to 0.32; Jarvis needs 0.50">
-          <div class="scale-title">VOICE MATCH SCORE FOR “HEY JARVIS” · TESTING</div>
-          <div class="track">
-            <div class="axis"></div>
-            <div class="band" style="left: 17%; width: 15%;"><span>Other voices 0.17–0.32</span></div>
-            <div class="threshold" style="left: 50%;"><span>Needs 0.50</span></div>
-            <div class="you" style="left: 84%;"><span>You 0.84</span></div>
-            <span class="tick" style="left: 0%;">0</span>
-            <span class="tick" style="left: 25%;">0.25</span>
-            <span class="tick" style="left: 50%;">0.50</span>
-            <span class="tick" style="left: 75%;">0.75</span>
-            <span class="tick" style="left: 100%;">1</span>
-          </div>
-          <p class="scale-note">In testing, the enrolled speaker scored 0.84 and six other voices scored between 0.17 and 0.32. Strictness can be set to Relaxed (0.40), Balanced (0.50) or Strict (0.60).</p>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <section style="padding-top: 0;">
-    <div class="wrap">
-      <div class="head center reveal">
-        <span class="eyebrow">Works where you already type</span>
-        <h2>If it has a cursor, Jarvis can type into it.</h2>
-        <p class="lede">Jarvis types the way your keyboard does, so there's nothing to install in each app and no copying and pasting.</p>
-      </div>
-    </div>
-    <div class="marquee reveal" id="marquee" role="region" aria-label="Apps Jarvis works in: Mail, Slack, Notes, Messages, Google Docs, Notion, VS Code, Xcode, Terminal, Safari and Chrome, AI chat apps, Word and Pages">
-      <div class="mq-row" role="list">
-        <span class="app" role="listitem"><i>M</i>Mail</span><span class="app" role="listitem"><i>S</i>Slack</span><span class="app" role="listitem"><i>N</i>Notes</span><span class="app" role="listitem"><i>M</i>Messages</span><span class="app" role="listitem"><i>G</i>Google Docs</span><span class="app" role="listitem"><i>N</i>Notion</span>
-        <span class="app" role="listitem" aria-hidden="true"><i>M</i>Mail</span><span class="app" role="listitem" aria-hidden="true"><i>S</i>Slack</span><span class="app" role="listitem" aria-hidden="true"><i>N</i>Notes</span><span class="app" role="listitem" aria-hidden="true"><i>M</i>Messages</span><span class="app" role="listitem" aria-hidden="true"><i>G</i>Google Docs</span><span class="app" role="listitem" aria-hidden="true"><i>N</i>Notion</span>
-      </div>
-      <div class="mq-row rev" role="list">
-        <span class="app" role="listitem"><i>V</i>VS Code</span><span class="app" role="listitem"><i>X</i>Xcode</span><span class="app" role="listitem"><i>T</i>Terminal</span><span class="app" role="listitem"><i>S</i>Safari &amp; Chrome</span><span class="app" role="listitem"><i>AI</i>AI chat apps</span><span class="app" role="listitem"><i>W</i>Word &amp; Pages</span>
-        <span class="app" role="listitem" aria-hidden="true"><i>V</i>VS Code</span><span class="app" role="listitem" aria-hidden="true"><i>X</i>Xcode</span><span class="app" role="listitem" aria-hidden="true"><i>T</i>Terminal</span><span class="app" role="listitem" aria-hidden="true"><i>S</i>Safari &amp; Chrome</span><span class="app" role="listitem" aria-hidden="true"><i>AI</i>AI chat apps</span><span class="app" role="listitem" aria-hidden="true"><i>W</i>Word &amp; Pages</span>
-      </div>
-    </div>
-    <div class="mq-bar"><button class="mq-toggle" id="mqToggle" type="button" aria-controls="marquee" aria-pressed="false"><svg class="ico"><use href="#i-pause"/></svg><span>Pause</span></button></div>
-  </section>
-
-  <section style="padding-top: 0;">
-    <div class="wrap">
-      <div class="head center reveal">
-        <span class="eyebrow">Set up in two minutes</span>
-        <h2>A short guide gets you from download to dictating.</h2>
-      </div>
-      <div class="screens">
-        <figure class="reveal">
-          <img src="img/welcome-1-welcome.jpg" alt="Jarvis welcome screen explaining its three main features" width="760" height="615" loading="lazy" decoding="async">
-          <figcaption><b>Meet Jarvis.</b> What it does, in one screen.</figcaption>
-        </figure>
-        <figure class="reveal" style="--d: .1s">
-          <img src="img/welcome-3-voice.jpg" alt="Voice setup screen with a microphone and five progress dots" width="760" height="615" loading="lazy" decoding="async">
-          <figcaption><b>Teach it your voice.</b> Say “Hey Jarvis” five times.</figcaption>
-        </figure>
-        <figure class="reveal" style="--d: .2s">
-          <img src="img/welcome-4-tryIt.jpg" alt="Try it screen with instructions and a text box to dictate into" width="760" height="615" loading="lazy" decoding="async">
-          <figcaption><b>Try it right there.</b> Dictate into a test box before you leave the guide.</figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="band-glass" id="privacy">
-    <div class="wrap">
-      <div class="head center reveal">
-        <span class="eyebrow">Private by design</span>
-        <h2>Your words stay on your Mac.</h2>
-        <p class="lede">Jarvis uses Apple's on-device speech recognition. Your audio is never uploaded, and there's no account to create.</p>
-      </div>
-      <div class="facts">
-        <div class="tilt reveal" data-tilt><div class="card fact"><span class="big grad">0</span><p>servers. Jarvis has no cloud and sends nothing anywhere.</p></div></div>
-        <div class="tilt reveal" data-tilt style="--d: .08s"><div class="card fact"><span class="big grad">0</span><p>accounts or sign-ins. Open it and start talking.</p></div></div>
-        <div class="tilt reveal" data-tilt style="--d: .16s"><div class="card fact"><span class="big grad">1×</span><p>download of Apple's speech model, the first time. After that it works with Wi-Fi off.</p></div></div>
-        <div class="tilt reveal" data-tilt style="--d: .24s"><div class="card fact"><span class="big grad">∞</span><p>no time limit or word cap. Dictate a sentence or a whole chapter.</p></div></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="pricing">
-    <div class="wrap">
-      <div class="price-card reveal">
-        <div class="price-main">
-          <div class="logo-stage" aria-hidden="true">
-            <span class="logo-glow"></span>
-          <picture><source srcset="img/logo-still.webp" media="(prefers-reduced-motion: reduce)"><img class="price-icon" src="img/logo-loop.webp" width="200" height="200" alt="" decoding="async"></picture>
-            <span class="listening"><i><b></b><b></b><b></b><b></b><b></b></i>Voice AI · Listening</span>
-          </div>
-          <span class="eyebrow">Price</span>
-          <div class="price grad">Free<small>for everyone</small></div>
-          <p class="lede">Every feature, free. No subscription, no trial, no account and no credit card.</p>
-          <div style="display: grid; gap: 0.6rem; justify-items: start;">
-            <a class="btn btn-primary btn-lg" href="#pricing" data-buy id="buyBtn"><svg class="ico"><use href="#i-down"/></svg>Download Jarvis</a>
-            <p class="checkout-note" id="buyNote" aria-live="polite">Jarvis.dmg · Version 1.1 · <a href="https://github.com/Sai-Preetham007/jarvis/releases/latest">Release notes</a></p>
-          </div>
-        </div>
-        <ul class="includes">
-          <li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Real-time dictation in every app</li>
-          <li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>“Hey Jarvis” wake phrase and “Thanks Jarvis” to finish</li>
-          <li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Voice lock that answers only to you</li>
-          <li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Hold-to-talk or tap-to-toggle on the key you choose</li>
-          <li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Automatic punctuation, no time limits</li>
-          <li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Runs offline, with no account</li>
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <section id="faq" style="padding-top: 0;">
-    <div class="wrap faq-grid">
-      <div class="head reveal">
-        <span class="eyebrow">Questions</span>
-        <h2>Before you download</h2>
-        <p class="lede">Anything else? The <a href="https://github.com/Sai-Preetham007/jarvis/releases/latest">release notes</a> cover what's new in each version.</p>
-      </div>
-      <div class="faq">
-        <details class="reveal">
-          <summary>Is it really free?</summary>
-          <p>Yes. Jarvis is free for everyone right now, with every feature included. There's no subscription, no trial period and nothing to pay.</p>
-        </details>
-        <details class="reveal">
-          <summary>Which Macs does Jarvis run on?</summary>
-          <p>Macs with Apple silicon (M1 or later) running macOS 26 or later. Jarvis relies on Apple's newest on-device speech recognition, which earlier versions of macOS don't have.</p>
-        </details>
-        <details class="reveal">
-          <summary>macOS says it can't verify Jarvis. What do I do?</summary>
-          <p>Jarvis is free and isn't registered with Apple yet, so macOS asks you to confirm the first time. Click Done on the warning, open System Settings → Privacy &amp; Security, scroll down, click Open Anyway and confirm. You only do this once.</p>
-        </details>
-        <details class="reveal">
-          <summary>Does it need the internet?</summary>
-          <p>Only once, so macOS can download Apple's speech model for your language. After that, Jarvis works fully offline.</p>
-        </details>
-        <details class="reveal">
-          <summary>What happens if someone else says “Hey Jarvis”?</summary>
-          <p>If you've set up your voice, nothing. Jarvis compares the wake phrase with your voiceprint and ignores anyone who doesn't match. The shortcut key always works, for whoever is at the keyboard.</p>
-        </details>
-        <details class="reveal">
-          <summary>Is the microphone always on?</summary>
-          <p>Only while “Hey Jarvis” is switched on, so it can hear the wake phrase. macOS shows its orange microphone dot while it listens. Audio is processed on your Mac and nothing is typed until you say the wake phrase. Switch the wake phrase off and the mic is used only while you hold the key.</p>
-        </details>
-        <details class="reveal">
-          <summary>Which languages does it support?</summary>
-          <p>English (US, UK, India, Australia and Canada) plus Spanish, French, German, Italian, Portuguese, Japanese, Korean and Chinese, wherever Apple's on-device dictation supports your language.</p>
-        </details>
-        <details class="reveal">
-          <summary>What permissions does it ask for, and why?</summary>
-          <p>Microphone, to hear you. Speech Recognition, to turn speech into text on your Mac. Accessibility, to type into other apps and notice your shortcut key. The setup guide explains each one as you go.</p>
-        </details>
-      </div>
-    </div>
-  </section>
+<header class="hero" style="padding-bottom: clamp(2rem, 4vw, 3rem);"><div class="wrap">
+<div class="hero-copy">
+<span class="badge"><i></i>Two voice apps for macOS</span>
+<h1>Pick the Jarvis <span class="grad">you need.</span></h1>
+<p class="lede">Jarvis comes as two separate apps. One only types what you say. The other also controls your Mac by voice. Install just the one you want: each has its own download, its own permissions and its own updates.</p>
+</div></div></header>
+<section id="apps" style="padding-top: 0;"><div class="wrap">
+<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: clamp(1rem, 2.5vw, 2rem);">
+<article class="card">
+<span class="eyebrow">Voice typing</span>
+<h2 style="font-size: clamp(1.8rem, 3vw, 2.4rem); margin: .6rem 0 .8rem;">Jarvis Dictate</h2>
+<p class="lede" style="font-size: 1.05rem;">Talk and your words appear wherever your cursor is, in any app. Nothing else: it never opens apps or touches system settings.</p>
+<ul class="includes" style="margin: 1.4rem 0;">
+<li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Real-time dictation in every app</li>
+<li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Hold-to-talk or “Hey Jarvis”</li>
+<li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Answers only to your voice</li>
+<li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Fewest permissions: Microphone, Speech, Accessibility</li>
+</ul>
+<div class="hero-ctas"><a class="btn btn-primary" href="https://github.com/Sai-Preetham007/jarvis/releases/download/dictate-v1.2.0/JarvisDictate.dmg">Download · v1.2</a><a class="btn btn-ghost" href="dictate/">Learn more</a></div>
+<p class="req" style="margin-top:.9rem;">JarvisDictate.dmg · 40 MB · Free</p>
+</article>
+<article class="card">
+<span class="eyebrow">Voice control</span>
+<h2 style="font-size: clamp(1.8rem, 3vw, 2.4rem); margin: .6rem 0 .8rem;">Jarvis Control</h2>
+<p class="lede" style="font-size: 1.05rem;">Everything Dictate does, plus “Hey Jarvis, open Spotify”: open apps, search the web, play videos and music, set the volume and more, hands-free.</p>
+<ul class="includes" style="margin: 1.4rem 0;">
+<li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Open and switch apps, tabs and windows</li>
+<li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Search, play music and video, set volume</li>
+<li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Quit, restart and shut down always ask first</li>
+<li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Needs more permissions, explained below</li>
+</ul>
+<div class="hero-ctas"><a class="btn btn-primary" href="https://github.com/Sai-Preetham007/jarvis/releases/download/control-v1.0.0/JarvisControl.dmg">Download · v1.0</a><a class="btn btn-ghost" href="control/">Learn more</a></div>
+<p class="req" style="margin-top:.9rem;">JarvisControl.dmg · 45 MB · Free</p>
+</article>
+</div></div></section>
+<section id="compare" style="padding-top: 0;"><div class="wrap">
+<div class="head"><span class="eyebrow">Compare</span><h2>Which one is right for you?</h2>
+<p class="lede">If you only want to type by voice, choose Jarvis Dictate and you never have to grant system-control permissions. Pick Jarvis Control when you also want to run your Mac by voice. They are separate apps, so installing one never changes the other.</p></div>
+<div class="card" style="overflow-x:auto;">
+<table style="width:100%; border-collapse: collapse; min-width: 560px; font-size: 1rem;">
+<thead><tr style="text-align:left; color: var(--lilac); font: 500 .78rem/1 var(--mono); letter-spacing:.12em; text-transform:uppercase;"><th style="padding:.8rem 0"></th><th>Jarvis Dictate</th><th>Jarvis Control</th></tr></thead>
+<tbody style="color: var(--muted);">
+<tr><td style="padding:.8rem 0; color: var(--ink);">Types what you say</td><td>Yes</td><td>Yes</td></tr>
+<tr><td style="padding:.8rem 0; color: var(--ink);">Opens apps, searches, plays media</td><td>No</td><td>Yes</td></tr>
+<tr><td style="padding:.8rem 0; color: var(--ink);">Volume and system actions by voice</td><td>No</td><td>Yes (risky ones ask first)</td></tr>
+<tr><td style="padding:.8rem 0; color: var(--ink);">Microphone and Speech Recognition</td><td>Yes</td><td>Yes</td></tr>
+<tr><td style="padding:.8rem 0; color: var(--ink);">Accessibility (typing, shortcut keys)</td><td>Yes</td><td>Yes</td></tr>
+<tr><td style="padding:.8rem 0; color: var(--ink);">Automation and Screen Recording</td><td>Never asked</td><td>Only for the features that need them</td></tr>
+<tr><td style="padding:.8rem 0; color: var(--ink);">Runs on your Mac, offline</td><td>Yes</td><td>Yes</td></tr>
+<tr><td style="padding:.8rem 0; color: var(--ink);">Updates</td><td>Its own versions</td><td>Its own versions</td></tr>
+</tbody></table></div>
+</div></section>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol></svg>
 </main>
-
-<footer>
-  <div class="wrap">
-    <a class="brand" href="#top"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis</a>
-    <span>© 2026 Jarvis. Speech recognition by Apple, on-device.</span>
-  </div>
-</footer>
-
-<script>
-// Paste the download link here (for example a GitHub release page) to turn on the Download button.
-const DOWNLOAD_URL = "https://github.com/Sai-Preetham007/jarvis/releases/latest/download/Jarvis.dmg";
-
-(function () {
-  const btn = document.getElementById("buyBtn");
-  const note = document.getElementById("buyNote");
-  if (DOWNLOAD_URL) {
-    document.querySelectorAll("[data-buy]").forEach(a => { a.href = DOWNLOAD_URL; a.target = "_blank"; a.rel = "noopener"; });
-  } else {
-    btn.addEventListener("click", e => {
-      e.preventDefault();
-      note.textContent = "The download link isn't live yet. Check back soon.";
-    });
-  }
-})();
-
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-
-// Scroll reveal: fade sections up as they come into view.
-(function () {
-  const els = document.querySelectorAll(".reveal");
-  if (reducedMotion || !("IntersectionObserver" in window)) { els.forEach(e => e.classList.add("in")); return; }
-  const io = new IntersectionObserver(entries => {
-    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-  }, { rootMargin: "0px 0px -8% 0px" });
-  els.forEach(e => io.observe(e));
-})();
-
-// App rows: repeat the apps until each half of a row is wider than the screen, so the loop never shows a gap.
-// Runs again when the window widens (or you zoom out) and once the fonts have loaded.
-(function () {
-  if (reducedMotion) return;
-  const rows = Array.from(document.querySelectorAll(".mq-row"));
-  const sets = rows.map(row => Array.from(row.children).filter(c => !c.hasAttribute("aria-hidden")));
-  let filledFor = 0;
-  function fill() {
-    const want = Math.max(screen.width, innerWidth) + 100;
-    if (want <= filledFor) return;
-    rows.forEach((row, r) => {
-      row.querySelectorAll("[aria-hidden]").forEach(c => c.remove());
-      const setWidth = row.scrollWidth;
-      if (!setWidth) return;
-      const perHalf = Math.max(1, Math.ceil(want / setWidth));
-      for (let i = 1; i < perHalf * 2; i++) {
-        sets[r].forEach(c => { const k = c.cloneNode(true); k.setAttribute("aria-hidden", "true"); row.appendChild(k); });
-      }
-    });
-    filledFor = want;
-  }
-  fill();
-  if (document.fonts) document.fonts.ready.then(() => { filledFor = 0; fill(); });
-  let t = 0;
-  addEventListener("resize", () => { clearTimeout(t); t = setTimeout(fill, 200); });
-
-  // Pause button, for keyboard and touch users (hover and keyboard focus pause it too).
-  const marquee = document.getElementById("marquee");
-  const btn = document.getElementById("mqToggle");
-  btn.addEventListener("click", () => {
-    const paused = marquee.classList.toggle("paused");
-    btn.setAttribute("aria-pressed", String(paused));
-    btn.querySelector("use").setAttribute("href", paused ? "#i-play" : "#i-pause");
-    btn.querySelector("span").textContent = paused ? "Play" : "Pause";
-  });
-})();
-
-// 3D tilt: the hero scene leans toward the pointer; cards tilt and light up where you point.
-(function () {
-  if (reducedMotion || !finePointer) return;
-  const hero = document.querySelector(".hero");
-  const scene = document.getElementById("scene");
-  let frame = 0;
-  hero.addEventListener("pointermove", e => {
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      const r = hero.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      scene.style.setProperty("--ry", (x * 12).toFixed(2) + "deg");
-      scene.style.setProperty("--rx", (-y * 8).toFixed(2) + "deg");
-    });
-  });
-  hero.addEventListener("pointerleave", () => { scene.style.setProperty("--ry", "0deg"); scene.style.setProperty("--rx", "0deg"); });
-
-  document.querySelectorAll("[data-tilt]").forEach(card => {
-    card.addEventListener("pointermove", e => {
-      const r = card.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-      card.style.setProperty("--ry", ((x - 0.5) * 8).toFixed(2) + "deg");
-      card.style.setProperty("--rx", ((0.5 - y) * 8).toFixed(2) + "deg");
-      card.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
-      card.style.setProperty("--my", (y * 100).toFixed(1) + "%");
-    });
-    card.addEventListener("pointerleave", () => { card.style.setProperty("--ry", "0deg"); card.style.setProperty("--rx", "0deg"); });
-  });
-})();
-
-// Hero demo: words stream in, one guess corrects itself, then "Thanks Jarvis".
-(function () {
-  const msg = document.getElementById("msg");
-  const pill = document.getElementById("pillText");
-  const bars = Array.from(document.querySelectorAll("#bars b"));
-  if (reducedMotion) return;
-
-  // Each step: [final text so far, volatile tail being guessed]
-  const steps = [
-    ["", "Quick"], ["", "Quick update,"], ["Quick update:", " the bill"], ["Quick update:", " the bill is"],
-    ["Quick update: the build is", " ready"], ["Quick update: the build is ready", " and the"],
-    ["Quick update: the build is ready and the", " release"], ["Quick update: the build is ready and the release notes", " are in the"],
-    ["Quick update: the build is ready and the release notes are in the shared folder.", ""],
-    ["Quick update: the build is ready and the release notes are in the shared folder.", " Let's ship"],
-    ["Quick update: the build is ready and the release notes are in the shared folder. Let's ship on Friday.", ""],
-  ];
-  const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-  const caret = '<span class="caret" aria-hidden="true"></span>';
-  let talking = false;
-  let visible = true;
-  const demo = document.querySelector(".demo");
-  if ("IntersectionObserver" in window) {
-    new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(demo);
-  }
-  const running = () => visible && !document.hidden;
-
-  function render(fin, vol) {
-    msg.innerHTML = esc(fin) + (vol ? '<span class="vol">' + esc(vol) + "</span>" : "") + caret;
-  }
-  function wiggle() {
-    bars.forEach((b, i) => {
-      const w = [0.55, 0.85, 1, 0.75, 0.5][i];
-      b.style.height = talking ? Math.max(5, Math.round((0.35 + Math.random() * 0.65) * w * 22)) + "px" : "5px";
-    });
-  }
-  setInterval(() => { if (running()) wiggle(); }, 110);
-
-  // Waits that hold still while the demo can't be seen.
-  const wait = async ms => {
-    await new Promise(r => setTimeout(r, ms));
-    while (!running()) await new Promise(r => setTimeout(r, 400));
-  };
-  async function loop() {
-    for (;;) {
-      await wait(2200);
-      talking = true; pill.textContent = "Listening…"; render("", "");
-      for (const [fin, vol] of steps) {
-        render(fin, vol);
-        pill.textContent = (fin + vol).trim() || "Listening…";
-        await wait(vol ? 520 : 700);
-      }
-      pill.textContent = "“Thanks Jarvis”";
-      await wait(900);
-      talking = false; pill.textContent = "Done. Your message is ready to send.";
-      await wait(2600);
-      pill.textContent = "Listening…";
-    }
-  }
-  loop();
-})();
-</script>
+<footer><div class="wrap"><a class="brand" href="./"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis</a>
+<span>© 2026 Jarvis. Speech recognition by Apple, on-device.</span></div></footer>
 
 </body>
 </html>

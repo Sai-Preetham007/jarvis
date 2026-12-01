@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func buildMenu() {
         let menu = NSMenu()
         menu.delegate = self
-        let header = NSMenuItem(title: "Jarvis", action: nil, keyEquivalent: "")
+        let header = NSMenuItem(title: Brand.name, action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
         toggleItem = NSMenuItem(title: "Start Dictation", action: #selector(toggle), keyEquivalent: "")

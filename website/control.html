@@ -1,0 +1,51 @@
+<nav class="nav" aria-label="Main"><div class="wrap">
+<a class="brand" href="./"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis Control</a>
+<div class="nav-links"><a href="../">All apps</a><a href="#what">What it does</a><a href="commands.html">Voice commands</a><a href="#permissions">Permissions</a><a href="#faq">FAQ</a></div>
+<a class="btn btn-primary" href="#download">Download</a></div></nav>
+<div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="dots"></i></div>
+<main id="top">
+<header class="hero"><div class="wrap"><div class="hero-copy">
+<span class="badge"><i></i>Voice control for macOS</span>
+<h1>Say it. <span class="grad">Your Mac does it.</span></h1>
+<p class="lede">Jarvis Control listens for “Hey Jarvis” and runs your Mac by voice: open apps, switch windows, search the web, play videos and music, set the volume. It also types what you dictate. Everything is processed on your Mac and it answers only to your voice.</p>
+<div class="hero-ctas"><a class="btn btn-primary btn-lg" href="#download"><svg class="ico"><use href="#i-down"/></svg>Download Jarvis Control</a><a class="btn btn-ghost btn-lg" href="commands.html">See voice commands</a></div>
+<p class="req">Free · Version {{CONTROL_VERSION}} · {{CONTROL_SIZE}} · Apple silicon Macs · macOS 26 or later</p>
+<p class="req">Only want voice typing? <a href="../dictate/">Jarvis Dictate</a> is a separate, smaller app.</p>
+</div></div></header>
+<section id="what"><div class="wrap">
+<div class="head"><span class="eyebrow">What it does</span><h2>Hands-free, in everyday words.</h2></div>
+<div class="facts">
+<div class="card fact"><span class="big grad">Apps</span><p>“Hey Jarvis, open Spotify.” Switch apps, open folders, new tab, new window.</p></div>
+<div class="card fact"><span class="big grad">Web</span><p>“Search Google for …”, open sites, play the second video.</p></div>
+<div class="card fact"><span class="big grad">Sound</span><p>Play, pause and skip music. “Volume up”, “set volume to 40”, mute.</p></div>
+<div class="card fact"><span class="big grad">Safe</span><p>Quit, restart, shut down and log out always ask you first.</p></div>
+</div></div></section>
+<section id="permissions" style="padding-top:0"><div class="wrap">
+<div class="head"><span class="eyebrow">Permissions</span><h2>What it asks for, and why</h2>
+<p class="lede">Controlling a Mac needs more access than typing. You grant each one yourself in System Settings, and you can revoke it any time.</p></div>
+<ul class="includes">
+<li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Microphone: to hear you. Audio never leaves your Mac.</li>
+<li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Speech Recognition: Apple's on-device model turns speech into text.</li>
+<li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Accessibility: to type, press keys and click for you.</li>
+<li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Automation (System Events): only to restart, shut down or log out, after you confirm.</li>
+<li><span class="icon3d"><svg class="ico"><use href="#i-check"/></svg></span>Screen Recording: only for “click …” by voice, to read what's on screen on your Mac.</li>
+</ul></div></section>
+<section id="download" style="padding-top:0"><div class="wrap"><div class="card" style="display:grid; gap:1rem; justify-items:start;">
+<span class="eyebrow">Download</span><h2>Jarvis Control</h2>
+<p class="lede">Free, every feature, no account. Each version of Jarvis Control is released separately from Jarvis Dictate.</p>
+<a class="btn btn-primary btn-lg" href="{{CONTROL_DMG_URL}}"><svg class="ico"><use href="#i-down"/></svg>Download Jarvis Control</a>
+<p class="req">{{CONTROL_DMG}} · Version {{CONTROL_VERSION}} · <a href="{{CONTROL_NOTES_URL}}">Release notes</a></p>
+</div></div></section>
+<section id="faq" style="padding-top:0"><div class="wrap faq-grid">
+<div class="head"><span class="eyebrow">Questions</span><h2>Before you download</h2></div>
+<div class="faq">
+<details><summary>Do I need Jarvis Dictate as well?</summary><p>No. Jarvis Control also types what you dictate, so it covers both. They are separate apps and don't share settings, so you can use either one or both (not at the same time, since they would both listen to the same shortcut keys).</p></details>
+<details><summary>I only want to type by voice. Which app?</summary><p>Choose <a href="../dictate/">Jarvis Dictate</a>. It never controls your Mac and asks for fewer permissions.</p></details>
+<details><summary>Can someone else control my Mac with my voice assistant?</summary><p>If you've set up your voice, Jarvis Control ignores other voices. Risky actions like quitting apps, restart and shut down always ask for confirmation.</p></details>
+<details><summary>Does it work offline?</summary><p>Yes, after macOS downloads Apple's speech model once for your language. Audio is processed on your Mac.</p></details>
+<details><summary>Which Macs does it run on?</summary><p>Apple silicon Macs running macOS 26 or later.</p></details>
+</div></div></section>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></symbol></svg>
+</main>
+<footer><div class="wrap"><a class="brand" href="./"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis Control</a>
+<span>© 2026 Jarvis. Speech recognition by Apple, on-device.</span></div></footer>
