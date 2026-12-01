@@ -44,6 +44,13 @@ final class VoiceCommands {
             onPause?()
             return
         }
+        if let key = mediaKey(text) {
+            pressMediaKey(key.code)
+            CommandLog.write(text, "OK", key.message)
+            onFeedback?(key.message)
+            sound("Pop")
+            return
+        }
         if let mute = muteChange(text) {
             appleScript("set volume output muted \(mute)")
             CommandLog.write(text, "OK", mute ? "Muted" : "Unmuted")
@@ -107,7 +114,13 @@ final class VoiceCommands {
         // Needs a volume word, unless it's "louder" / "quieter" / "softer" by itself.
         guard ws.contains(where: { ["volume", "sound", "audio", "louder", "quieter", "softer", "music"].contains($0) }) else { return nil }
         var step = ws.contains(where: { small.contains($0) }) ? 5 : 10
-        if let n = ws.compactMap({ Int($0) }).first, (1...100).contains(n) { step = n }
+        if let n = ws.compactMap({ Int($0) }).first, (0...100).contains(n) {
+            // "reduce the volume TO 30" is a target level; "… BY 30" (or just "… 30") is a change.
+            if ws.contains("to") {
+                if let at = ws.firstIndex(of: "to"), ws.index(after: at) < ws.endIndex, Int(ws[ws.index(after: at)]) == n { return Int.min + n }
+            }
+            step = n
+        }
         return goesDown ? -step : step
     }
 
@@ -134,7 +147,42 @@ final class VoiceCommands {
         return found[0]
     }
 
+    // MARK: Music / media keys ("next song", "previous track", "pause the music")
+
+    private func mediaKey(_ text: String) -> (code: Int32, message: String)? {
+        let ws = cleaned(text).lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        guard (2...5).contains(ws.count) else { return nil }
+        let things: Set<String> = ["song", "songs", "track", "music", "video", "one", "audio", "playing"]
+        let glue: Set<String> = ["the", "a", "this", "that", "please", "to", "play", "go", "skip"]
+        let rest = ws.filter { !glue.contains($0) }
+        guard rest.count == 2, things.contains(rest[1]) || rest[1] == "playing" else { return nil }
+        switch rest[0] {
+        case "next": return (17, "Next song")           // NX_KEYTYPE_NEXT
+        case "previous", "last", "back": return (18, "Previous song") // NX_KEYTYPE_PREVIOUS
+        case "pause", "resume", "stop": return ws.contains("jarvis") ? nil : (16, "Play / pause") // NX_KEYTYPE_PLAY
+        default: return nil
+        }
+    }
+
+    /// Presses a media key (the ones on the keyboard's F-row): the app that is playing responds.
+    private func pressMediaKey(_ code: Int32) {
+        for down in [true, false] {
+            let state = down ? 0xA00 : 0xB00
+            NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(state)),
+                               timestamp: 0, windowNumber: 0, context: nil, subtype: 8,
+                               data1: Int((code << 16) | Int32(state)), data2: -1)?.cgEvent?.post(tap: .cghidEventTap)
+        }
+    }
+
     private func changeVolume(by delta: Int) {
+        if delta < Int.min / 2 { // encoded "to N": set the level directly
+            let level = delta - Int.min
+            appleScript("set volume output volume \(level)")
+            CommandLog.write(heard, "OK", "Volume \(level)%")
+            onFeedback?("Volume \(level)%")
+            sound("Pop")
+            return
+        }
         appleScript("""
         set v to (output volume of (get volume settings)) + (\(delta))
         if v > 100 then set v to 100
