@@ -130,6 +130,9 @@
 
   "app_aliases": {
     "note": "An alias applies only when its target app is installed (in the injected app list).",
+    "Brave Browser": ["brave"],
+        "Postico 2": ["postico"],
+        "qbittorrent": ["q bittorrent", "qbit torrent"],
     "Visual Studio Code": ["vs code", "vscode", "code", "visual studio",
       "versus code"
     ],
