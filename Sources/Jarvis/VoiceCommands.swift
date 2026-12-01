@@ -151,15 +151,17 @@ final class VoiceCommands {
 
     private func mediaKey(_ text: String) -> (code: Int32, message: String)? {
         let ws = cleaned(text).lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
-        guard (2...5).contains(ws.count) else { return nil }
-        let things: Set<String> = ["song", "songs", "track", "music", "video", "one", "audio", "playing"]
-        let glue: Set<String> = ["the", "a", "this", "that", "please", "to", "play", "go", "skip"]
+        guard (1...5).contains(ws.count), !ws.contains("jarvis") else { return nil }
+        let things: Set<String> = ["song", "songs", "track", "music", "video", "one", "audio", "playing", "it", "that"]
+        let glue: Set<String> = ["the", "a", "this", "to", "please", "go", "skip", "again", "now"]
         let rest = ws.filter { !glue.contains($0) }
-        guard rest.count == 2, things.contains(rest[1]) || rest[1] == "playing" else { return nil }
+        // "resume" / "continue" on their own mean "play".
+        if rest.count == 1, ["resume", "continue"].contains(rest[0]) { return (16, "Play / pause") }
+        guard rest.count == 2, things.contains(rest[1]) else { return nil }
         switch rest[0] {
         case "next": return (17, "Next song")           // NX_KEYTYPE_NEXT
         case "previous", "last", "back": return (18, "Previous song") // NX_KEYTYPE_PREVIOUS
-        case "pause", "resume", "stop": return ws.contains("jarvis") ? nil : (16, "Play / pause") // NX_KEYTYPE_PLAY
+        case "pause", "stop", "resume", "continue", "play", "start": return (16, "Play / pause") // NX_KEYTYPE_PLAY
         default: return nil
         }
     }
@@ -531,7 +533,8 @@ final class VoiceCommands {
     }
 
     private func plan(_ part: String, apps: [String: URL]) -> Plan {
-        if Self.windowShortcut(part) != nil { return .ok }
+        if Self.windowShortcut(part) != nil || mediaKey(part) != nil || volumeChange(part) != nil
+            || volumeLevel(part) != nil || muteChange(part) != nil { return .ok }
         if let r = Self.route(part, apps: Array(apps.keys))?["Action"] as? [String: Any] {
             let kind = (r["action"] as? [String: Any])?.keys.first ?? ""
             if r["destructive"] as? Bool == true || kind == "QuitApp" || kind == "Power" { return .destructive }

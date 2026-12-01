@@ -176,7 +176,7 @@ final class DictationController: ObservableObject {
     private func isOwnersSentence(_ sentence: String, words: [TimedWord]) -> Bool {
         guard settings.voiceLock, let profile = voiceProfile else { return true }
         // Short sentences score a little lower than the wake phrase, so the bar is a bit lower.
-        let threshold = settings.voiceStrictness.threshold - 0.05
+        let threshold = settings.voiceStrictness.threshold - 0.10
         switch VoiceGate.checkUtterance(ring: engine.recentAudio, words: words, profile: profile, threshold: threshold) {
         case .owner(let s):
             lastVoiceCheck = String(format: "Last command: your voice ✓ (match %.2f)", s)

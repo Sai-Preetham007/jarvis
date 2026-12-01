@@ -188,7 +188,7 @@ enum VoiceGate {
         guard let embedder = SpeakerEmbedder.shared else { return .unchecked("voice model missing") }
         guard let ring else { return .unchecked("no audio") }
         let clip = utteranceClip(ring: ring, words: words)
-        guard clip.count >= Int(ring.sampleRate * 0.5) else { return .unchecked("too short to tell") }
+        guard clip.count >= Int(ring.sampleRate * 1.0) else { return .unchecked("too short to tell") }
         guard let e = embedder.embed(clip, sampleRate: ring.sampleRate) else { return .unchecked("clip too short") }
         let score = profile.score(e)
         return score >= threshold ? .owner(score) : .stranger(score)
