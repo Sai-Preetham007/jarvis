@@ -1,4 +1,4 @@
-APP        := build/Jarvis.app
+APP        := build/JarvisDictate.app
 BUNDLE_ID  := com.jarvis.dictation
 CERT_NAME  := Jarvis Local Signing
 # Use the stable local certificate if it exists (keeps macOS permissions across
@@ -19,7 +19,7 @@ app: voiceid
 	swift build -c release --product Jarvis
 	rm -rf $(APP)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources $(APP)/Contents/Frameworks
-	cp .build/release/Jarvis $(APP)/Contents/MacOS/Jarvis
+	cp .build/release/Jarvis $(APP)/Contents/MacOS/JarvisDictate
 	cp Resources/Info.plist $(APP)/Contents/Info.plist
 	cp $(VOICE_MODEL) $(APP)/Contents/Resources/voiceid.onnx
 	cp Resources/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
@@ -33,15 +33,15 @@ app: voiceid
 icon:
 	python3 scripts/make-icon-from-video.py "$(or $(VIDEO),$(HOME)/Desktop/Jarvis Logo/Jarvis Logo Violet.mp4)"
 
-# Release installer: build/Jarvis.dmg (app + Applications shortcut + install notes).
+# Release installer: build/JarvisDictate.dmg (app + Applications shortcut + install notes).
 dmg: app
-	rm -rf build/dmg build/Jarvis.dmg
+	rm -rf build/dmg build/JarvisDictate.dmg
 	mkdir -p build/dmg
-	cp -R $(APP) build/dmg/
+	cp -R $(APP) "build/dmg/Jarvis Dictate.app"
 	ln -s /Applications build/dmg/Applications
 	cp "Resources/dmg/How to open Jarvis.txt" build/dmg/
-	hdiutil create -volname Jarvis -srcfolder build/dmg -ov -format UDZO build/Jarvis.dmg
-	@shasum -a 256 build/Jarvis.dmg
+	hdiutil create -volname "Jarvis Dictate" -srcfolder build/dmg -ov -format UDZO build/JarvisDictate.dmg
+	@shasum -a 256 build/JarvisDictate.dmg
 
 # Website (website/page.html) → docs/ for GitHub Pages.
 site:
@@ -51,19 +51,22 @@ test:
 	swift run JarvisCoreChecks
 
 run: app
-	-pkill -x Jarvis
+	-pkill -x JarvisDictate
 	open $(APP)
 
+# Jarvis Dictate replaces the old "Jarvis.app" (same bundle ID, so permissions carry over).
 install: app
+	-pkill -x JarvisDictate
 	-pkill -x Jarvis
-	rm -rf /Applications/Jarvis.app
-	cp -R $(APP) /Applications/Jarvis.app
-	open /Applications/Jarvis.app
-	@echo "Installed to /Applications/Jarvis.app"
+	rm -rf /Applications/Jarvis.app "/Applications/Jarvis Dictate.app"
+	cp -R $(APP) "/Applications/Jarvis Dictate.app"
+	open "/Applications/Jarvis Dictate.app"
+	@echo "Installed to /Applications/Jarvis Dictate.app"
 
 uninstall:
+	-pkill -x JarvisDictate
 	-pkill -x Jarvis
-	rm -rf /Applications/Jarvis.app
+	rm -rf /Applications/Jarvis.app "/Applications/Jarvis Dictate.app"
 	tccutil reset All $(BUNDLE_ID) || true
 
 cert:
