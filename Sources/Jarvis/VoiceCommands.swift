@@ -91,7 +91,7 @@ final class VoiceCommands {
         }
         let apps = InstalledApps.scan()
         Task.detached {
-            let result = Self.route(text, apps: Array(apps.keys))
+            let result = Self.route(Self.withoutAppWord(text), apps: Array(apps.keys))
             await MainActor.run { self.handle(result, utterance: text, apps: apps) }
         }
     }
@@ -226,6 +226,17 @@ final class VoiceCommands {
         default:
             return nil
         }
+    }
+
+    /// "open YouTube app" / "launch the Notes application" → "open YouTube" / "launch the Notes":
+    /// the router knows app names, not the word "app". Apps are tried before websites.
+    private nonisolated static func withoutAppWord(_ text: String) -> String {
+        var t = text.trimmingCharacters(in: CharacterSet(charactersIn: " .!?,…"))
+        for tail in [" application", " app"] where t.lowercased().hasSuffix(tail) {
+            t = String(t.dropLast(tail.count))
+            break
+        }
+        return t
     }
 
     // MARK: Routing (runs the bundled jarvis-route; ~10 ms)
@@ -732,7 +743,16 @@ enum InstalledApps {
         let dirs = ["/Applications", "/Applications/Utilities", "/System/Applications",
                     "/System/Applications/Utilities", "\(home)/Applications"]
         var apps: [String: URL] = [:]
+        // Also the app folders browsers create for installed web apps ("Brave Browser Apps.localized",
+        // "Chrome Apps.localized" …), one level down.
+        var all = dirs
         for dir in dirs {
+            for item in (try? fm.contentsOfDirectory(atPath: dir)) ?? [] where !item.hasSuffix(".app")
+                && (item.hasSuffix(".localized") || item.contains(" Apps")) {
+                all.append(dir + "/" + item)
+            }
+        }
+        for dir in all {
             for item in (try? fm.contentsOfDirectory(atPath: dir)) ?? [] where item.hasSuffix(".app") {
                 let name = String(item.dropLast(4))
                 if apps[name] == nil { apps[name] = URL(fileURLWithPath: dir).appendingPathComponent(item) }
