@@ -278,12 +278,57 @@ final class VoiceCommands {
         return (1...8).contains(words.count) && !target.isEmpty ? fixSpelling(target) : nil
     }
 
+    /// "1", "first", "2nd", "number three" → 1…10; "last" → -1. Nil if it isn't a position.
+    private nonisolated static func ordinal(_ target: String) -> Int? {
+        let names = ["first": 1, "1st": 1, "one": 1, "second": 2, "2nd": 2, "two": 2, "third": 3, "3rd": 3, "three": 3,
+                     "fourth": 4, "4th": 4, "four": 4, "fifth": 5, "5th": 5, "five": 5, "sixth": 6, "six": 6,
+                     "seventh": 7, "seven": 7, "eighth": 8, "eight": 8, "ninth": 9, "nine": 9, "tenth": 10, "ten": 10, "last": -1]
+        let ws = target.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        let filler: Set<String> = ["video", "videos", "number", "no", "one", "the", "a", "item", "result", "link", "song", "thing"]
+        var found: Int?
+        for w in ws {
+            if let n = names[w], !(w == "one" && ws.count > 1 && found != nil) { found = found ?? n }
+            else if let n = Int(w), (1...30).contains(n) { found = found ?? n }
+            else if !filler.contains(w) { return nil } // some other word: it's a title, not a position
+        }
+        return found
+    }
+
+    /// "play video 2": click the 2nd visible video, in reading order.
+    private func playVideo(number n: Int) {
+        onFeedback?("Looking at the videos on screen…")
+        Task {
+            let items = await PageVideos.visible()
+            guard !items.isEmpty else {
+                CommandLog.write(heard, "FAILED", "no videos found on this page")
+                onFeedback?("I can't see numbered videos here: say the title")
+                sound("Basso")
+                return
+            }
+            let index = n == -1 ? items.count - 1 : n - 1
+            guard items.indices.contains(index) else {
+                CommandLog.write(heard, "FAILED", "video \(n) requested, \(items.count) visible")
+                onFeedback?("I only see \(items.count) videos")
+                sound("Basso")
+                return
+            }
+            let it = items[index]
+            // Click inside the thumbnail's upper-left area, away from badges and the menu button.
+            ScreenClick.post(clickAt: CGPoint(x: it.frame.minX + min(it.frame.width * 0.4, 120), y: it.frame.minY + min(it.frame.height * 0.4, 60)))
+            let label = n == -1 ? "last video" : "video \(n)"
+            CommandLog.write(heard, "OK", "Clicked \(label) of \(items.count): \(it.title.prefix(60))")
+            onFeedback?("Playing \(label)")
+            sound("Pop")
+        }
+    }
+
     private func screenClick(_ target: String) {
         // "the second video", "the first one", "the top left": a position, not a title. Jarvis finds
         // words on screen, so it must not guess: ask for the title instead of clicking the word "second".
         let positional: Set<String> = ["first", "second", "third", "fourth", "fifth", "sixth", "last", "next", "previous",
                                        "one", "two", "three", "four", "five", "top", "bottom", "left", "right", "middle",
                                        "1st", "2nd", "3rd", "4th", "5th", "it", "this", "that", "thing", "result", "item"]
+        if let n = Self.ordinal(target) { playVideo(number: n); return }
         let ws = target.lowercased().components(separatedBy: CharacterSet.letters.union(.decimalDigits).inverted).filter { !$0.isEmpty }
         if ws.allSatisfy({ positional.contains($0) }) {
             CommandLog.write(heard, "REFUSED", "position, not a title: “\(target)”")

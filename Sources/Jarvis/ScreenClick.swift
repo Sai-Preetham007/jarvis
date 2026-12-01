@@ -90,7 +90,7 @@ enum ScreenClick {
     }
 
     @MainActor
-    private static func post(clickAt p: CGPoint) {
+    static func post(clickAt p: CGPoint) {
         let src = CGEventSource(stateID: .privateState)
         let saved = CGEvent(source: nil)?.location
         func send(_ type: CGEventType) {
