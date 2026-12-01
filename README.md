@@ -180,3 +180,8 @@ Sources/
 ## License
 
 MIT
+
+## Two apps, one repo
+
+- **Jarvis** (`main`, tag `v1.1.0`): voice typing only. `make install`.
+- **Jarvis Control** (`control` branch): voice typing plus system control by voice. Own bundle ID (`com.jarvis.control`), own permissions, settings and support folder, so it never touches Jarvis. `make install-control`.

@@ -87,7 +87,7 @@ struct VoiceProfile: Codable {
 
     static var url: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Jarvis", isDirectory: true)
+            .appendingPathComponent(Brand.supportFolderName, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("voiceprint.json")
     }

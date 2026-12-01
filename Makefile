@@ -7,7 +7,7 @@ SIGN_ID    := $(shell security find-certificate -c "$(CERT_NAME)" >/dev/null 2>&
 
 VOICE_MODEL := vendor/models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx
 
-.PHONY: build app test run install uninstall cert clean voiceid icon dmg site
+.PHONY: build app app-control install-control run-control uninstall-control test run install uninstall cert clean voiceid icon dmg site
 
 build: app
 
@@ -31,6 +31,40 @@ app: voiceid
 	codesign --force --sign "$(SIGN_ID)" $(APP)/Contents/MacOS/jarvis-route
 	codesign --force --sign "$(SIGN_ID)" --identifier $(BUNDLE_ID) $(APP)
 	@echo "Built $(APP) (signed with: $(SIGN_ID))"
+
+# ---- Jarvis Control: the system-control app, installed next to (never over) Jarvis ----
+# Same sources, but its own name, bundle ID (own permissions + settings), executable and
+# support folder, so the voice-typing Jarvis is never touched.
+CONTROL_APP := build/Jarvis Control.app
+CONTROL_ID  := com.jarvis.control
+
+app-control: app
+	rm -rf "$(CONTROL_APP)"
+	cp -R $(APP) "$(CONTROL_APP)"
+	mv "$(CONTROL_APP)/Contents/MacOS/Jarvis" "$(CONTROL_APP)/Contents/MacOS/JarvisControl"
+	/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $(CONTROL_ID)" \
+		-c "Set :CFBundleName Jarvis Control" -c "Set :CFBundleDisplayName Jarvis Control" \
+		-c "Set :CFBundleExecutable JarvisControl" "$(CONTROL_APP)/Contents/Info.plist"
+	codesign --force --sign "$(SIGN_ID)" "$(CONTROL_APP)/Contents/Frameworks/"*.dylib
+	codesign --force --sign "$(SIGN_ID)" "$(CONTROL_APP)/Contents/MacOS/jarvis-route"
+	codesign --force --sign "$(SIGN_ID)" --identifier $(CONTROL_ID) "$(CONTROL_APP)"
+	@echo "Built $(CONTROL_APP) (signed with: $(SIGN_ID))"
+
+install-control: app-control
+	-pkill -x JarvisControl
+	rm -rf "/Applications/Jarvis Control.app"
+	cp -R "$(CONTROL_APP)" "/Applications/Jarvis Control.app"
+	open "/Applications/Jarvis Control.app"
+	@echo "Installed to /Applications/Jarvis Control.app"
+
+run-control: app-control
+	-pkill -x JarvisControl
+	open "$(CONTROL_APP)"
+
+uninstall-control:
+	-pkill -x JarvisControl
+	rm -rf "/Applications/Jarvis Control.app"
+	tccutil reset All $(CONTROL_ID) || true
 
 # Rebuild the app + website icons from the Violet logo video (make icon VIDEO=path.mp4).
 icon:
