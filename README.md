@@ -183,5 +183,5 @@ MIT
 
 ## Two apps, one repo
 
-- **Jarvis** (`main`, tag `v1.1.0`): voice typing only. `make install`.
-- **Jarvis Control** (`control` branch): voice typing plus system control by voice. Own bundle ID (`com.jarvis.control`), own permissions, settings and support folder, so it never touches Jarvis. `make install-control`.
+- **Jarvis Dictate** (`main`; v1.2 onwards, earlier named "Jarvis"): voice typing only. `make install`, `make dmg` → JarvisDictate.dmg.
+- **Jarvis Control** (`control` branch): voice typing plus voice control of the Mac. Own bundle ID (`com.jarvis.control`), permissions, settings and support folder, so it never touches Jarvis Dictate. `make install-control`, `make dmg-control` → JarvisControl.dmg. The website (landing, Dictate and Control pages) is built from `main`; versions per app are in `website/apps.json`.

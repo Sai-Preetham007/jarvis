@@ -7,7 +7,7 @@ SIGN_ID    := $(shell security find-certificate -c "$(CERT_NAME)" >/dev/null 2>&
 
 VOICE_MODEL := vendor/models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx
 
-.PHONY: build app app-control install-control run-control uninstall-control test run install uninstall cert clean voiceid icon dmg site
+.PHONY: build app app-control dmg-control install-control run-control uninstall-control test run install uninstall cert clean voiceid icon dmg
 
 build: app
 
@@ -37,6 +37,7 @@ app: voiceid
 # support folder, so the voice-typing Jarvis is never touched.
 CONTROL_APP := build/Jarvis Control.app
 CONTROL_ID  := com.jarvis.control
+CONTROL_VERSION := 1.0.0
 
 app-control: app
 	rm -rf "$(CONTROL_APP)"
@@ -44,7 +45,9 @@ app-control: app
 	mv "$(CONTROL_APP)/Contents/MacOS/Jarvis" "$(CONTROL_APP)/Contents/MacOS/JarvisControl"
 	/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $(CONTROL_ID)" \
 		-c "Set :CFBundleName Jarvis Control" -c "Set :CFBundleDisplayName Jarvis Control" \
-		-c "Set :CFBundleExecutable JarvisControl" "$(CONTROL_APP)/Contents/Info.plist"
+		-c "Set :CFBundleExecutable JarvisControl" \
+		-c "Set :CFBundleShortVersionString $(CONTROL_VERSION)" -c "Set :CFBundleVersion 1" \
+		"$(CONTROL_APP)/Contents/Info.plist"
 	codesign --force --sign "$(SIGN_ID)" "$(CONTROL_APP)/Contents/Frameworks/"*.dylib
 	codesign --force --sign "$(SIGN_ID)" "$(CONTROL_APP)/Contents/MacOS/jarvis-route"
 	codesign --force --sign "$(SIGN_ID)" --identifier $(CONTROL_ID) "$(CONTROL_APP)"
@@ -56,6 +59,16 @@ install-control: app-control
 	cp -R "$(CONTROL_APP)" "/Applications/Jarvis Control.app"
 	open "/Applications/Jarvis Control.app"
 	@echo "Installed to /Applications/Jarvis Control.app"
+
+# Release installer: build/JarvisControl.dmg
+dmg-control: app-control
+	rm -rf build/dmg-control build/JarvisControl.dmg
+	mkdir -p build/dmg-control
+	cp -R "$(CONTROL_APP)" build/dmg-control/
+	ln -s /Applications build/dmg-control/Applications
+	cp "Resources/dmg/How to open Jarvis.txt" "build/dmg-control/How to open Jarvis Control.txt"
+	hdiutil create -volname "Jarvis Control" -srcfolder build/dmg-control -ov -format UDZO build/JarvisControl.dmg
+	@shasum -a 256 build/JarvisControl.dmg
 
 run-control: app-control
 	-pkill -x JarvisControl
@@ -79,10 +92,6 @@ dmg: app
 	cp "Resources/dmg/How to open Jarvis.txt" build/dmg/
 	hdiutil create -volname Jarvis -srcfolder build/dmg -ov -format UDZO build/Jarvis.dmg
 	@shasum -a 256 build/Jarvis.dmg
-
-# Website (website/page.html) → docs/ for GitHub Pages.
-site:
-	python3 scripts/build-site.py
 
 test:
 	swift run JarvisCoreChecks
