@@ -31,6 +31,13 @@ final class VoiceCommands {
         guard text.filter(\.isLetter).count >= 2 else { return }
         heard = text
         if let shortcut = Self.windowShortcut(text) {
+            // "Close tab" only ever acts on a browser: elsewhere ⌘W would close a document window.
+            if shortcut.message == "Close tab", !frontBrowser {
+                CommandLog.write(text, "FAILED", "close tab: front app is not a browser")
+                onFeedback?("Close tab only works in a browser")
+                sound("Basso")
+                return
+            }
             injector.tapKey(shortcut.key, flags: .maskCommand)
             CommandLog.write(text, "OK", shortcut.message)
             if shortcut.key == 17, frontBrowser {
@@ -65,6 +72,8 @@ final class VoiceCommands {
             return (17, "New tab") // T
         case "new window", "open new window", "open a new window", "open another window":
             return (45, "New window") // N
+        case "close tab", "close this tab", "close the tab", "close current tab", "close the current tab", "close that tab":
+            return (13, "Close tab") // W
         default:
             return nil
         }
