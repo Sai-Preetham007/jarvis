@@ -11,6 +11,15 @@ final class VoiceCommands {
     private let injector: TextInjector
     /// The sentence being handled, for the capture log.
     private var heard = ""
+    /// After "new tab" in a browser: the next sentence is a search (until this time).
+    private var awaitingSearchUntil = Date.distantPast
+    private static let browsers: Set<String> = [
+        "com.apple.Safari", "com.brave.Browser", "com.google.Chrome", "org.mozilla.firefox",
+        "company.thebrowser.Browser", "com.microsoft.edgemac", "com.operasoftware.Opera", "com.vivaldi.Vivaldi",
+    ]
+    private var frontBrowser: Bool {
+        NSWorkspace.shared.frontmostApplication?.bundleIdentifier.map(Self.browsers.contains) ?? false
+    }
 
     init(injector: TextInjector) {
         self.injector = injector
@@ -18,12 +27,19 @@ final class VoiceCommands {
 
     func run(_ utterance: String) {
         let text = utterance.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { onFeedback?("Didn't hear a command"); return }
+        // Stray noise ("." or a single sound) is not a command: ignore it silently.
+        guard text.filter(\.isLetter).count >= 2 else { return }
         heard = text
         if let shortcut = Self.windowShortcut(text) {
             injector.tapKey(shortcut.key, flags: .maskCommand)
             CommandLog.write(text, "OK", shortcut.message)
-            onFeedback?(shortcut.message)
+            if shortcut.key == 17, frontBrowser {
+                // A new tab in a browser: whatever you say next is a search.
+                awaitingSearchUntil = Date().addingTimeInterval(45)
+                onFeedback?("New tab: say what to search")
+            } else {
+                onFeedback?(shortcut.message)
+            }
             sound("Pop")
             return
         }
@@ -81,6 +97,7 @@ final class VoiceCommands {
         if let r = resolution["Action"] as? [String: Any],
            let action = r["action"] as? [String: Any],
            let (kind, value) = action.first.map({ ($0.key, $0.value as? [String: Any] ?? [:]) }) as (String, [String: Any])? {
+            awaitingSearchUntil = .distantPast
             perform(kind, value, apps: apps)
         } else if let a = resolution["Ambiguous"] as? [String: Any] {
             let c = (a["candidates"] as? [String] ?? []).joined(separator: " or ")
@@ -88,12 +105,51 @@ final class VoiceCommands {
             onFeedback?("Which one? \(c)")
             sound("Basso")
         } else {
+            if let query = searchQuery(utterance) { search(query); return }
             let u = resolution["Unknown"] as? [String: Any]
             let hint = u?["hint"] as? String
             CommandLog.write(heard, "NOT_A_COMMAND", "\(u?["reason"] ?? "")")
             onFeedback?(hint ?? "Not a command: “\(utterance)”")
             sound("Basso")
         }
+    }
+
+    // MARK: Search by voice
+
+    /// "search for X", "find X", "look up X", "google X" at the START of the sentence, or any
+    /// sentence at all right after "new tab" in a browser. Nil if it isn't a search.
+    private func searchQuery(_ utterance: String) -> String? {
+        var t = utterance.trimmingCharacters(in: .whitespacesAndNewlines)
+        t = String(t.drop { !$0.isLetter && !$0.isNumber })
+        t = t.trimmingCharacters(in: CharacterSet(charactersIn: " .!?,…"))
+        let lower = t.lowercased()
+        let prefixes = ["search the web for ", "search the internet for ", "search online for ", "search for ",
+                        "look up ", "look for ", "find ", "google ", "search "]
+        for p in prefixes where lower.hasPrefix(p) {
+            let q = String(t.dropFirst(p.count)).trimmingCharacters(in: .whitespaces)
+            return q.isEmpty ? nil : q
+        }
+        return Date() < awaitingSearchUntil && !t.isEmpty ? t : nil
+    }
+
+    private func search(_ query: String) {
+        let newTabAlreadyOpen = Date() < awaitingSearchUntil
+        awaitingSearchUntil = .distantPast
+        if frontBrowser {
+            // Type it into the address bar of a (new) tab: the browser's own search engine does the rest.
+            let wait = newTabAlreadyOpen ? 0.0 : 0.5
+            if !newTabAlreadyOpen { injector.tapKey(17, flags: .maskCommand) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [injector] in
+                injector.paste(query)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { injector.tapKey(36) } // Return
+            }
+        } else {
+            let enc = query.addingPercentEncoding(withAllowedCharacters: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? ""
+            if let url = URL(string: "https://www.google.com/search?q=\(enc)") { NSWorkspace.shared.open(url) }
+        }
+        CommandLog.write(heard, "OK", "Search: \(query)")
+        onFeedback?("Searching: \(query)")
+        sound("Pop")
     }
 
     // MARK: Actions
