@@ -43,7 +43,7 @@ final class VoiceCommands {
             if shortcut.key == 17, frontBrowser {
                 // A new tab in a browser: whatever you say next is a search.
                 awaitingSearchUntil = Date().addingTimeInterval(45)
-                onFeedback?("New tab: say what to search")
+                onFeedback?("New tab: say “search for …”")
             } else {
                 onFeedback?(shortcut.message)
             }
@@ -114,6 +114,7 @@ final class VoiceCommands {
             onFeedback?("Which one? \(c)")
             sound("Basso")
         } else {
+            if let name = websiteName(utterance) { search(name + " official site", openTopResult: true); return }
             if let query = searchQuery(utterance) { search(query); return }
             let u = resolution["Unknown"] as? [String: Any]
             let hint = u?["hint"] as? String
@@ -125,39 +126,64 @@ final class VoiceCommands {
 
     // MARK: Search by voice
 
-    /// "search for X", "find X", "look up X", "google X" at the START of the sentence, or any
-    /// sentence at all right after "new tab" in a browser. Nil if it isn't a search.
+    private static let leadFillers: Set<String> = ["just", "please", "yeah", "yes", "okay", "ok", "so", "now", "then",
+                                                    "and", "jarvis", "hey", "um", "uh"]
+
+    /// Sentence without leading punctuation/filler words ("Yeah, just open …" → "open …").
+    private func cleaned(_ utterance: String) -> String {
+        var words = utterance.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        func core(_ w: String) -> String { w.lowercased().trimmingCharacters(in: CharacterSet.letters.inverted) }
+        while let w = words.first, core(w).isEmpty || Self.leadFillers.contains(core(w)) { words.removeFirst() }
+        return words.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " .!?,…"))
+    }
+
+    /// A search only when you SAY so: "search for X", "find X", "look up X", "google X" at the start of
+    /// the sentence. Nothing else is ever typed into a page (typing needs the word "type").
     private func searchQuery(_ utterance: String) -> String? {
-        var t = utterance.trimmingCharacters(in: .whitespacesAndNewlines)
-        t = String(t.drop { !$0.isLetter && !$0.isNumber })
-        t = t.trimmingCharacters(in: CharacterSet(charactersIn: " .!?,…"))
-        let lower = t.lowercased()
+        let t = cleaned(utterance), lower = t.lowercased()
         let prefixes = ["search the web for ", "search the internet for ", "search online for ", "search for ",
                         "look up ", "look for ", "find ", "google ", "search "]
         for p in prefixes where lower.hasPrefix(p) {
             let q = String(t.dropFirst(p.count)).trimmingCharacters(in: .whitespaces)
             return q.isEmpty ? nil : q
         }
-        return Date() < awaitingSearchUntil && !t.isEmpty ? t : nil
+        return nil
     }
 
-    private func search(_ query: String) {
+    /// "open W3 schools website", "go to Wikipedia site": the site's name → its top search result.
+    private func websiteName(_ utterance: String) -> String? {
+        let t = cleaned(utterance), lower = t.lowercased()
+        for lead in ["open ", "go to ", "take me to ", "visit "] where lower.hasPrefix(lead) {
+            for tail in [" website", " web site", " site", " web page", " webpage", " homepage"] where lower.hasSuffix(tail) {
+                let name = String(t.dropFirst(lead.count).dropLast(tail.count)).trimmingCharacters(in: .whitespaces)
+                return name.isEmpty ? nil : name
+            }
+        }
+        return nil
+    }
+
+    private func search(_ query: String, openTopResult: Bool = false) {
         let newTabAlreadyOpen = Date() < awaitingSearchUntil
         awaitingSearchUntil = .distantPast
+        let enc = query.addingPercentEncoding(withAllowedCharacters: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? ""
+        // "I'm Feeling Lucky": jumps straight to the top result (the site itself).
+        let lucky = openTopResult ? "&btnI=1" : ""
+        let urlString = "https://www.google.com/search?q=\(enc)\(lucky)"
         if frontBrowser {
-            // Type it into the address bar of a (new) tab: the browser's own search engine does the rest.
+            // Type it into the address bar of a (new) tab.
             let wait = newTabAlreadyOpen ? 0.0 : 0.5
             if !newTabAlreadyOpen { injector.tapKey(17, flags: .maskCommand) }
+            let text = openTopResult ? urlString : query
             DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [injector] in
-                injector.paste(query)
+                injector.paste(text)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { injector.tapKey(36) } // Return
             }
-        } else {
-            let enc = query.addingPercentEncoding(withAllowedCharacters: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? ""
-            if let url = URL(string: "https://www.google.com/search?q=\(enc)") { NSWorkspace.shared.open(url) }
+        } else if let url = URL(string: urlString) {
+            NSWorkspace.shared.open(url)
         }
-        CommandLog.write(heard, "OK", "Search: \(query)")
-        onFeedback?("Searching: \(query)")
+        let msg = openTopResult ? "Opening \(query)" : "Searching: \(query)"
+        CommandLog.write(heard, "OK", msg)
+        onFeedback?(msg)
         sound("Pop")
     }
 
