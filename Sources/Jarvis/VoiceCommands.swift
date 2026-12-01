@@ -9,6 +9,8 @@ final class VoiceCommands {
     /// One line for the overlay, e.g. "Opened Spotify" or "Not a command: …".
     var onFeedback: ((String) -> Void)?
     private let injector: TextInjector
+    /// The sentence being handled, for the capture log.
+    private var heard = ""
 
     init(injector: TextInjector) {
         self.injector = injector
@@ -17,8 +19,10 @@ final class VoiceCommands {
     func run(_ utterance: String) {
         let text = utterance.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { onFeedback?("Didn't hear a command"); return }
+        heard = text
         if let shortcut = Self.windowShortcut(text) {
             injector.tapKey(shortcut.key, flags: .maskCommand)
+            CommandLog.write(text, "OK", shortcut.message)
             onFeedback?(shortcut.message)
             sound("Pop")
             return
@@ -80,11 +84,13 @@ final class VoiceCommands {
             perform(kind, value, apps: apps)
         } else if let a = resolution["Ambiguous"] as? [String: Any] {
             let c = (a["candidates"] as? [String] ?? []).joined(separator: " or ")
+            CommandLog.write(heard, "AMBIGUOUS", c)
             onFeedback?("Which one? \(c)")
             sound("Basso")
         } else {
             let u = resolution["Unknown"] as? [String: Any]
             let hint = u?["hint"] as? String
+            CommandLog.write(heard, "NOT_A_COMMAND", "\(u?["reason"] ?? "")")
             onFeedback?(hint ?? "Not a command: “\(utterance)”")
             sound("Basso")
         }
@@ -165,8 +171,8 @@ final class VoiceCommands {
 
     // MARK: Helpers
 
-    private func done(_ msg: String) { onFeedback?(msg); sound("Pop") }
-    private func fail(_ msg: String) { onFeedback?(msg); sound("Basso") }
+    private func done(_ msg: String) { CommandLog.write(heard, "OK", msg); onFeedback?(msg); sound("Pop") }
+    private func fail(_ msg: String) { CommandLog.write(heard, "FAILED", msg); onFeedback?(msg); sound("Basso") }
 
     private func sound(_ name: String) { NSSound(named: NSSound.Name(name))?.play() }
 
@@ -186,6 +192,27 @@ final class VoiceCommands {
         var error: NSDictionary?
         NSAppleScript(source: source)?.executeAndReturnError(&error)
         if let error { NSLog("Jarvis: AppleScript failed: \(error)") }
+    }
+}
+
+/// A private, local record of every spoken command and what Jarvis did with it:
+/// ~/Library/Application Support/Jarvis/commands.log. Never leaves this Mac.
+enum CommandLog {
+    static let url: URL = {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Jarvis", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("commands.log")
+    }()
+
+    static func write(_ heard: String, _ outcome: String, _ detail: String) {
+        let line = "\(ISO8601DateFormatter().string(from: Date()))\t\(outcome)\t\(heard)\t\(detail)\n"
+        guard let data = line.data(using: .utf8) else { return }
+        if let h = try? FileHandle(forWritingTo: url) {
+            h.seekToEndOfFile(); h.write(data); try? h.close()
+        } else {
+            try? data.write(to: url)
+        }
     }
 }
 
