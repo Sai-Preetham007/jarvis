@@ -44,15 +44,20 @@ def esc(t):
 
 
 COMMANDS_CSS = """<style>
-.doc-hero { padding-block: clamp(7rem, 12vw, 10rem) clamp(1.5rem, 3vw, 2.5rem); }
-.doc-hero h1 { font-size: var(--step-3); max-width: 16ch; }
-.doc-hero .lede { margin-top: 1.2rem; }
-.doc-meta { margin-top: 1rem; font: 500 0.78rem/1 var(--mono); letter-spacing: 0.08em; color: var(--muted); }
-.toc { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.6rem; }
-.toc a { text-decoration: none; padding: .45rem .85rem; border-radius: 99px; background: rgba(255,255,255,.06); border: 1px solid var(--edge); font-size: .9rem; color: var(--muted); }
-.toc a:hover { color: var(--ink); border-color: var(--lilac); }
-.doc-sec { padding-block: clamp(1.2rem, 2.5vw, 2rem); scroll-margin-top: 5.5rem; }
-.doc-sec h2 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); margin-bottom: 1rem; }
+.doc-hero { padding-block: clamp(6.5rem, 11vw, 9rem) 1rem; }
+.doc-hero h1 { font-size: var(--step-3); }
+.doc-hero .lede { margin-top: 1rem; }
+.doc-meta { margin-top: .8rem; font: 500 0.78rem/1 var(--mono); letter-spacing: 0.08em; color: var(--muted); }
+.doc-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); padding-block: 1.5rem clamp(4rem, 8vw, 7rem); align-items: start; }
+.doc-side { position: sticky; top: 5.5rem; max-height: calc(100vh - 7rem); overflow: auto; padding-right: .5rem; }
+.doc-search { width: 100%; padding: .7rem .9rem; border-radius: 12px; border: 1px solid var(--edge); background: rgba(255,255,255,.06); color: var(--ink); font: inherit; margin-bottom: 1rem; }
+.doc-search::placeholder { color: var(--muted); }
+.doc-side h4 { margin: 1.1rem 0 .35rem; font: 500 .72rem/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--lilac); }
+.doc-side a { display: block; text-decoration: none; padding: .45rem .7rem; border-radius: 10px; color: var(--muted); font-size: .95rem; }
+.doc-side a:hover { color: var(--ink); background: rgba(255,255,255,.05); }
+.doc-side a.on { color: var(--ink); background: rgba(182,143,246,.16); box-shadow: inset 2px 0 0 var(--lilac); }
+.doc-main h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); margin-bottom: 1.1rem; }
+.doc-sec[hidden], #home[hidden], .doc-main [hidden] { display: none !important; }
 .doc-card { background: var(--glass); border: 1px solid var(--edge); box-shadow: var(--shine); border-radius: 18px; padding: clamp(1rem, 2.4vw, 1.6rem); }
 .doc-card table { width: 100%; border-collapse: collapse; }
 .doc-card th { text-align: left; font: 500 0.72rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--lilac); padding: .4rem .8rem .8rem 0; }
@@ -63,6 +68,21 @@ COMMANDS_CSS = """<style>
 .doc-list { margin: 0; padding-left: 1.2rem; display: grid; gap: .7rem; }
 .doc-list li::marker { color: var(--lilac); }
 .doc-quote { margin: 0 0 .8rem; padding: .9rem 1.1rem; border-left: 3px solid var(--lilac); background: rgba(255,255,255,.04); border-radius: 0 12px 12px 0; font-size: 1.05rem; }
+.doc-sec + .doc-sec { margin-top: 2.5rem; }
+.news { display: grid; gap: .6rem; margin-bottom: 2rem; }
+.news a { display: flex; gap: .8rem; align-items: baseline; text-decoration: none; padding: .8rem 1rem; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid var(--edge); }
+.news a:hover { border-color: var(--lilac); }
+.news b { font: 500 .72rem/1 var(--mono); letter-spacing: .1em; color: var(--lilac); white-space: nowrap; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; }
+.tiles a { text-decoration: none; }
+.tiles .doc-card h3 { margin-bottom: .4rem; }
+.tiles .doc-card p { color: var(--muted); font-size: .95rem; }
+.tiles .doc-card:hover { border-color: var(--lilac); }
+.doc-empty { color: var(--muted); padding: 1rem 0; }
+@media (max-width: 900px) {
+  .doc-layout { grid-template-columns: 1fr; }
+  .doc-side { position: static; max-height: none; }
+}
 @media (max-width: 720px) {
   .doc-card thead { display: none; }
   .doc-card tr, .doc-card td { display: block; width: 100% !important; }
@@ -71,9 +91,51 @@ COMMANDS_CSS = """<style>
 }
 </style>"""
 
+COMMANDS_JS = """<script>
+(function () {
+  var secs = [].slice.call(document.querySelectorAll(".doc-sec"));
+  var home = document.getElementById("home");
+  var links = [].slice.call(document.querySelectorAll(".doc-side a[data-sec]"));
+  var box = document.getElementById("docSearch");
+  var empty = document.getElementById("docEmpty");
+  function show(id) {
+    var found = secs.some(function (s) { return s.id === id; });
+    secs.forEach(function (s) { s.hidden = !(found && s.id === id); });
+    home.hidden = found;
+    links.forEach(function (a) { a.classList.toggle("on", a.dataset.sec === (found ? id : "home")); });
+    empty.hidden = true;
+    window.scrollTo({ top: document.querySelector(".doc-layout").offsetTop - 80 });
+  }
+  function route() { show(decodeURIComponent(location.hash.slice(1))); }
+  function search() {
+    var q = box.value.trim().toLowerCase();
+    if (!q) { route(); return; }
+    home.hidden = true;
+    var any = false;
+    secs.forEach(function (s) {
+      var titleHit = s.querySelector("h2").textContent.toLowerCase().indexOf(q) >= 0;
+      var rows = [].slice.call(s.querySelectorAll("tbody tr, li, .doc-quote"));
+      var hits = 0;
+      rows.forEach(function (r) {
+        var ok = titleHit || r.textContent.toLowerCase().indexOf(q) >= 0;
+        r.hidden = !ok; if (ok) hits++;
+      });
+      s.hidden = hits === 0 && !titleHit;
+      if (!s.hidden) any = true;
+    });
+    links.forEach(function (a) { a.classList.remove("on"); });
+    empty.hidden = any;
+  }
+  window.addEventListener("hashchange", function () { box.value = ""; secs.forEach(function (s) { [].forEach.call(s.querySelectorAll("[hidden]"), function (r) { r.hidden = false; }); }); route(); });
+  box.addEventListener("input", search);
+  [].forEach.call(document.querySelectorAll("[data-nojs]"), function (e) { e.remove(); });
+  route();
+})();
+</script>"""
+
 
 def render_section(sec):
-    out = [f'<section class="doc-sec" id="{sec["id"]}"><div class="wrap"><h2>{esc(sec["title"])}</h2>']
+    out = [f'<section class="doc-sec" id="{sec["id"]}"><h2>{esc(sec["title"])}</h2>']
     kind = sec["kind"]
     if kind == "table":
         out.append('<div class="doc-card"><table><thead><tr>'
@@ -89,14 +151,28 @@ def render_section(sec):
         out.append("".join(f'<p class="doc-quote">{esc(i)}</p>' for i in sec["items"]))
     if sec.get("note"):
         out.append(f'<p class="doc-note">{esc(sec["note"])}</p>')
-    out.append("</div></section>")
+    out.append("</section>")
     return "".join(out)
 
 
 def write_commands_page(head_part):
     data = json.loads((SRC / "commands.json").read_text())
     head = head_part.replace("<title>Jarvis for Mac</title>", f"<title>{esc(data['title'])} · Jarvis for Mac</title>", 1)
-    toc = "".join(f'<a href="#{s["id"]}">{esc(s["title"])}</a>' for s in data["sections"])
+    cats = data["categories"]
+    secs = data["sections"]
+    by_cat = {c["name"]: [s for s in secs if s["category"] == c["name"]] for c in cats}
+    titles = {s["id"]: s["title"] for s in secs}
+    side = ['<input id="docSearch" class="doc-search" type="search" placeholder="Search commands…" aria-label="Search commands">',
+            '<a href="#" data-sec="home" class="on">Home</a>']
+    for c in cats:
+        side.append(f'<h4>{esc(c["name"])}</h4>')
+        side += [f'<a href="#{s["id"]}" data-sec="{s["id"]}">{esc(s["title"])}</a>' for s in by_cat[c["name"]]]
+    news = "".join(f'<a href="#{n["section"]}"><b>{esc(n["date"].upper())}</b><span>{esc(n["text"])}</span></a>'
+                   for n in data.get("whats_new", []))
+    tiles = "".join(
+        f'<a href="#{by_cat[c["name"]][0]["id"]}"><div class="doc-card"><h3>{esc(c["name"])}</h3><p>{esc(c["blurb"])}</p></div></a>'
+        for c in cats if by_cat[c["name"]])
+    home = (f'<div id="home"><h2>What\'s new</h2><div class="news">{news}</div><h2>Browse by topic</h2><div class="tiles">{tiles}</div></div>')
     body = f"""<nav class="nav" aria-label="Main"><div class="wrap">
 <a class="brand" href="index.html"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis</a>
 <div class="nav-links"><a href="index.html#how">How it works</a><a href="index.html#voice">Only your voice</a><a href="index.html#privacy">Privacy</a><a href="commands.html">Voice commands</a><a href="index.html#faq">FAQ</a></div>
@@ -108,12 +184,18 @@ def write_commands_page(head_part):
 <h1>{esc(data['title'])}</h1>
 <p class="lede">{esc(data['intro'])}</p>
 <p class="doc-meta">GUIDE VERSION {esc(data['guide_version'])} · JARVIS FOR MAC</p>
-<nav class="toc" aria-label="On this page">{toc}</nav>
 </div></header>
-{"".join(render_section(s) for s in data["sections"])}
+<div class="wrap doc-layout">
+<aside class="doc-side" aria-label="Topics">{"".join(side)}</aside>
+<div class="doc-main">
+{home}
+{"".join(render_section(s) for s in secs)}
+<p class="doc-empty" id="docEmpty" hidden>No commands match your search.</p>
+</div></div>
 </main>
 <footer><div class="wrap"><a class="brand" href="index.html"><img src="img/icon-64.png" alt="" width="30" height="30">Jarvis</a>
-<span>© 2026 Jarvis. Speech recognition by Apple, on-device.</span></div></footer>"""
+<span>© 2026 Jarvis. Speech recognition by Apple, on-device.</span></div></footer>
+{COMMANDS_JS}"""
     desc = "Everything you can say to Jarvis on your Mac: open apps, search, play videos and music, control the volume and more."
     doc = f"""<!doctype html>
 <html lang="en">
@@ -132,7 +214,7 @@ def write_commands_page(head_part):
 </html>
 """
     (DOCS / "commands.html").write_text(doc)
-    print(f"docs/commands.html: {len(data['sections'])} sections")
+    print(f"docs/commands.html: {len(secs)} sections in {len(cats)} categories")
 
 
 def main():
