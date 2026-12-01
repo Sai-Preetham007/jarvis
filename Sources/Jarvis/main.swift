@@ -89,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alwaysListenItem = NSMenuItem(title: "Always Listen for “Hey Jarvis”", action: #selector(toggleAlwaysListen), keyEquivalent: "")
         alwaysListenItem.target = self
         menu.addItem(alwaysListenItem)
-        pauseItem = NSMenuItem(title: "Pause Listening  (double-tap Right ⌘)", action: #selector(togglePauseFromMenu), keyEquivalent: "")
+        pauseItem = NSMenuItem(title: "Pause Listening  (double-tap Right ⌥)", action: #selector(togglePauseFromMenu), keyEquivalent: "")
         pauseItem.target = self
         menu.addItem(pauseItem)
         menu.addItem(.separator())
@@ -116,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         alwaysListenItem.state = settings.wakeWord ? .on : .off
-        pauseItem.title = controller.userPaused ? "Resume Listening  (double-tap Right ⌘)" : "Pause Listening  (double-tap Right ⌘)"
+        pauseItem.title = controller.userPaused ? "Resume Listening  (double-tap Right ⌥)" : "Pause Listening  (double-tap Right ⌥)"
         controller.restartHotkeyMonitor()
         let hint = controller.hotkeyActive
             ? "Hold \(settings.hotkey.title) to talk · ⇧ Shift + it for a command" + (settings.wakeWord ? " · or say “Hey Jarvis”" : "")

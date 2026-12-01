@@ -162,7 +162,7 @@ final class DictationController: ObservableObject {
         if userPaused {
             followUpUntil = 0
             disarm()
-            showFeedback("Jarvis paused: double-tap Right ⌘ to resume")
+            showFeedback("Jarvis paused: double-tap Right ⌥ to resume")
             sound("Pop")
         } else {
             rearmIfNeeded()

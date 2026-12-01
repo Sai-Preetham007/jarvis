@@ -261,7 +261,7 @@
       ],
       "rows": [
         [
-          "Double-tap Right ⌘ Command",
+          "Double-tap Right ⌥ Option",
           "Pauses, and again to resume"
         ],
         [
@@ -363,7 +363,7 @@
     },
     {
       "date": "Dec 2026",
-      "text": "Pause Jarvis with a double-tap of Right ⌘ or with your voice",
+      "text": "Pause Jarvis with a double-tap of Right ⌥ or with your voice",
       "section": "pause"
     },
     {

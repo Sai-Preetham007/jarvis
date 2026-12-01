@@ -57,8 +57,8 @@ final class HotkeyMonitor {
     private var isDown = false
     /// The current press started with Shift held: letting go of Shift is not a shortcut.
     private var shiftAtDown = false
-    // Double-tap Right ⌘ = pause / resume. A tap counts only if it was quick and nothing else
-    // (a key, a click, another modifier) happened while Right ⌘ was held, so ⌘-shortcuts never count.
+    // Double-tap Right ⌥ = pause / resume. A tap counts only if it was quick and nothing else
+    // (a key, a click, another modifier) happened while Right ⌥ was held, so ⌥-shortcuts never count.
     private var cmdDownAt: TimeInterval?
     private var cmdClean = false
     private var lastCmdTap: TimeInterval = 0
@@ -99,15 +99,18 @@ final class HotkeyMonitor {
         return true
     }
 
-    private func trackRightCommand(pressed: Bool) {
-        let now = Self.now
+    private func trackRightOption(pressed: Bool, at now: TimeInterval) {
         if pressed {
             cmdDownAt = now
             cmdClean = true
             return
         }
         defer { cmdDownAt = nil }
-        guard cmdClean, let down = cmdDownAt, now - down < 0.3 else { lastCmdTap = 0; return }
+        guard cmdClean, let down = cmdDownAt, now - down < 0.3 else {
+            NSLog("Jarvis pause: tap rejected (clean=\(cmdClean), held=\(cmdDownAt.map { now - $0 } ?? -1))")
+            lastCmdTap = 0; return
+        }
+        NSLog("Jarvis pause: tap ok, gap since last tap \(now - lastCmdTap)")
         if now - lastCmdTap < 0.45 {
             lastCmdTap = 0
             onPauseKey?()
@@ -129,10 +132,10 @@ final class HotkeyMonitor {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
         case .leftMouseDown, .rightMouseDown:
-            cmdClean = false // ⌘-click is not a tap
+            cmdClean = false // ⌥-click is not a tap
         case .keyDown:
-            cmdClean = false
             if event.getIntegerValueField(.eventSourceUserData) == TextInjector.eventMarker { return }
+            cmdClean = false
             // ⌃⌥P (exactly Control + Option, nothing else held), ignoring key repeat.
             let f = event.flags
             if event.getIntegerValueField(.keyboardEventKeycode) == 35, f.contains(.maskControl), f.contains(.maskAlternate),
@@ -144,10 +147,14 @@ final class HotkeyMonitor {
             if isDown { onOtherKey?() }
         case .flagsChanged:
             let code = event.getIntegerValueField(.keyboardEventKeycode)
-            if code != 54 { cmdClean = false }
-            if code == 54, choice != .rightCommand {
-                trackRightCommand(pressed: (event.flags.rawValue & 0x10) != 0)
-                if !isDown { return }
+            if code != 61 { cmdClean = false }
+            if code == 61 {
+                // Pause gesture works whichever key is the dictation hotkey.
+                // Use when the key was physically pressed, not when this (possibly busy) thread
+                // got the event, so a slow main thread can't turn a quick tap into a slow one.
+                trackRightOption(pressed: (event.flags.rawValue & 0x40) != 0,
+                                 at: TimeInterval(event.timestamp) / 1_000_000_000)
+                if choice != .rightOption, !isDown { return }
             }
             guard code == choice.keyCode else {
                 // Shift held from the start of a command press: changing it is fine.
