@@ -65,7 +65,7 @@ final class VoiceCommands {
     private nonisolated static func windowShortcut(_ text: String) -> (key: CGKeyCode, message: String)? {
         let words = text.lowercased()
             .components(separatedBy: CharacterSet.letters.inverted)
-            .filter { !$0.isEmpty && !["please", "jarvis", "hey"].contains($0) }
+            .filter { !$0.isEmpty && !["please", "jarvis", "hey", "yeah", "yes", "okay", "ok", "so", "now", "just", "then", "and", "um", "uh"].contains($0) }
             .joined(separator: " ")
         switch words {
         case "new tab", "open new tab", "open a new tab", "open the new tab", "open another tab", "another tab", "new tab please":
