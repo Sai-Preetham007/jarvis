@@ -132,6 +132,7 @@ final class VoiceCommands {
         } else {
             if let name = websiteName(utterance) { search(name, openTopResult: true); return }
             if let query = searchQuery(utterance) { search(query); return }
+            if let target = screenTarget(utterance) { screenClick(target); return }
             if tryChain(utterance, apps: apps) { return }
             // "open W3 schools" (not an installed app) while a browser is in front: open that website.
             if frontBrowser, (resolution["Unknown"] as? [String: Any])?["reason"] as? String == "NoMatch",
@@ -261,6 +262,48 @@ final class VoiceCommands {
     /// "open W3 schools": a short name after "open" that the router didn't know as an app.
     private func bareOpenName(_ utterance: String) -> String? { siteName(utterance, needWord: false) }
 
+    // MARK: Click something you can see ("play Dada Dhamaka", "click Sign in")
+
+    /// "play X", "click X", "click on X", "select X": X is text to find on screen.
+    private func screenTarget(_ utterance: String) -> String? {
+        var words = cleaned(utterance).split(separator: " ").map(String.init)
+        let low = { (w: String) in w.lowercased().trimmingCharacters(in: CharacterSet.letters.inverted) }
+        guard let first = words.first.map(low), ["play", "click", "select", "press", "tap"].contains(first) else { return nil }
+        words.removeFirst()
+        // Skip glue words, and the trailing "… song and play" / "… on YouTube".
+        let glue: Set<String> = ["on", "the", "video", "song", "named", "called", "titled", "that", "is", "button", "link", "a", "this"]
+        while let w = words.first, glue.contains(low(w)) { words.removeFirst() }
+        while let w = words.last, ["play", "song", "video", "youtube", "and", "on", "please", "now"].contains(low(w)) { words.removeLast() }
+        let target = words.joined(separator: " ")
+        return (1...8).contains(words.count) && !target.isEmpty ? fixSpelling(target) : nil
+    }
+
+    private func screenClick(_ target: String) {
+        if ScreenClick.isBlocked(target) {
+            CommandLog.write(heard, "REFUSED", "won't click “\(target)” by voice")
+            onFeedback?("I won't click that by voice")
+            sound("Basso")
+            return
+        }
+        guard ScreenClick.hasPermission else {
+            ScreenClick.requestPermission()
+            Permissions.openSettings("Privacy_ScreenCapture")
+            CommandLog.write(heard, "FAILED", "Screen Recording permission needed")
+            onFeedback?("Allow Screen Recording for Jarvis, then say it again")
+            sound("Basso")
+            return
+        }
+        onFeedback?("Looking for “\(target)”…")
+        Task {
+            let outcome = await ScreenClick.click(target)
+            switch outcome {
+            case .clicked(let t): CommandLog.write(heard, "OK", "Clicked “\(t)” on screen"); onFeedback?("Clicked “\(t)”"); sound("Pop")
+            case .notFound: CommandLog.write(heard, "FAILED", "“\(target)” not found on screen"); onFeedback?("Can't see “\(target)” on screen"); sound("Basso")
+            case .failed(let why): CommandLog.write(heard, "FAILED", why); onFeedback?(why); sound("Basso")
+            }
+        }
+    }
+
     // MARK: Chained commands ("go to Brave, open a new tab and open W3 schools")
 
     private enum Plan { case ok, destructive, no }
@@ -292,7 +335,8 @@ final class VoiceCommands {
             if r["destructive"] as? Bool == true || kind == "QuitApp" || kind == "Power" { return .destructive }
             return kind == "TypeText" || kind == "RunRoutine" ? .no : .ok
         }
-        return websiteName(part) != nil || searchQuery(part) != nil || bareOpenName(part) != nil ? .ok : .no
+        return websiteName(part) != nil || searchQuery(part) != nil || bareOpenName(part) != nil
+            || screenTarget(part) != nil ? .ok : .no
     }
 
     /// Runs the parts one after another, only if EVERY part is a safe command.
