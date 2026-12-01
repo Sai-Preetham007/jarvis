@@ -8,6 +8,8 @@ import AppKit
 final class VoiceCommands {
     /// One line for the overlay, e.g. "Opened Spotify" or "Not a command: …".
     var onFeedback: ((String) -> Void)?
+    /// "Jarvis, pause": stop listening until resumed (⌃⌥P or the menu).
+    var onPause: (() -> Void)?
     private let injector: TextInjector
     /// The sentence being handled, for the capture log.
     private var heard = ""
@@ -30,6 +32,11 @@ final class VoiceCommands {
         // Stray noise ("." or a single sound) is not a command: ignore it silently.
         guard text.filter(\.isLetter).count >= 2 else { return }
         heard = text
+        if isPausePhrase(text) {
+            CommandLog.write(text, "OK", "Paused listening")
+            onPause?()
+            return
+        }
         if let shortcut = Self.windowShortcut(text) {
             // "Close tab" only ever acts on a browser: elsewhere ⌘W would close a document window.
             if shortcut.message == "Close tab", !frontBrowser {
@@ -55,6 +62,15 @@ final class VoiceCommands {
             let result = Self.route(text, apps: Array(apps.keys))
             await MainActor.run { self.handle(result, utterance: text, apps: apps) }
         }
+    }
+
+    /// The WHOLE sentence must be one of these ("Hey Jarvis" / "Jarvis" in front is ignored).
+    private func isPausePhrase(_ text: String) -> Bool {
+        let t = cleaned(text).lowercased().trimmingCharacters(in: CharacterSet.letters.inverted)
+        let phrases: Set<String> = ["pause", "pause jarvis", "pause listening", "pause listening jarvis", "stop listening",
+                                    "stop listening jarvis", "mute", "mute jarvis", "go to sleep", "go to sleep jarvis",
+                                    "jarvis pause", "jarvis go to sleep"]
+        return phrases.contains(t)
     }
 
     // MARK: New tab / new window (exact phrases only, sent to the app in front)

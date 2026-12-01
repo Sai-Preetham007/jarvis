@@ -104,6 +104,7 @@ final class DictationController: ObservableObject {
             MainActor.assumeIsolated { self?.checkSilence() }
         }
         commands.onFeedback = { [weak self] msg in self?.showFeedback(msg) }
+        commands.onPause = { [weak self] in if self?.userPaused == false { self?.togglePause() } }
     }
 
     private func showFeedback(_ msg: String) {
@@ -210,7 +211,7 @@ final class DictationController: ObservableObject {
             guard !sentence.isEmpty else { return }
             WakeDebug.log("  follow-up command: “\(sentence)”")
             commands.run(sentence)
-            followUpUntil = Self.now + settings.followUpSeconds
+            if !userPaused { followUpUntil = Self.now + settings.followUpSeconds }
             return
         }
         if wakes > rejectedWakes {
@@ -512,7 +513,7 @@ final class DictationController: ObservableObject {
             isCommand = false
             commands.run(text)
             // Started by "Hey Jarvis": stay ready for the next command for a while.
-            if trigger == .voice, !text.isEmpty { followUpUntil = Self.now + settings.followUpSeconds }
+            if trigger == .voice, !text.isEmpty, !userPaused { followUpUntil = Self.now + settings.followUpSeconds }
             return
         }
         switch settings.insertMode {
