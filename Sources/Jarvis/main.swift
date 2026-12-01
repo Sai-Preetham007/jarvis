@@ -18,6 +18,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var menuBarLogo = MenuBarLogo { [weak self] image in self?.statusItem.button?.image = image }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Diagnostic: `Jarvis --list-videos` prints the videos Jarvis can see in the front browser.
+        if CommandLine.arguments.contains("--list-videos") {
+            Task {
+                try? await Task.sleep(for: .seconds(1.5))
+                let items = await PageVideos.visible()
+                print("front app: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "?"); videos: \(items.count)")
+                for (i, it) in items.enumerated() { print("\(i + 1). \(it.title.prefix(60))  @\(Int(it.frame.minX)),\(Int(it.frame.minY))") }
+                exit(0)
+            }
+            return
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
             if CommandLine.arguments.contains("--fresh") { controller.hideVoiceProfileForSnapshot() }
             Snapshots.run(into: URL(fileURLWithPath: CommandLine.arguments[i + 1]), settings: settings, controller: controller)

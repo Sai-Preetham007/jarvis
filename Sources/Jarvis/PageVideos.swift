@@ -35,15 +35,27 @@ enum PageVideos {
         // Chromium browsers build their accessibility tree only when asked.
         AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
         AXUIElementSetAttributeValue(root, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
-        for attempt in 0..<2 {
+        for attempt in 0..<5 {
             let items = collect(root)
-            if !items.isEmpty || attempt == 1 { return items }
-            try? await Task.sleep(for: .seconds(0.8)) // the tree may still be building
+            if !items.isEmpty || attempt == 4 { return items }
+            try? await Task.sleep(for: .seconds(1.0)) // the tree may still be building
         }
         return []
     }
 
-    private static func collect(_ root: AXUIElement) -> [Item] {
+    /// Ask a browser to build its accessibility tree now (it only does so on request), so a later
+    /// "play video 2" finds it ready. Called when a browser comes to the front.
+    nonisolated static func warmUp(pid: pid_t) {
+        DispatchQueue.global(qos: .utility).async {
+            let root = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(root, 1.0)
+            AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+            AXUIElementSetAttributeValue(root, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+            _ = collect(root)
+        }
+    }
+
+    fileprivate static func collect(_ root: AXUIElement) -> [Item] {
         guard let win = attr(root, kAXFocusedWindowAttribute), let winFrame = frame(win as! AXUIElement) else { return [] }
         var queue: [AXUIElement] = [win as! AXUIElement]
         var best: [String: Item] = [:]

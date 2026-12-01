@@ -25,6 +25,13 @@ final class VoiceCommands {
 
     init(injector: TextInjector) {
         self.injector = injector
+        // A browser coming to the front: have it build its accessibility tree now ("play video 2" needs it).
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
+                                                          object: nil, queue: .main) { note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  let id = app.bundleIdentifier, Self.browsers.contains(id) else { return }
+            PageVideos.warmUp(pid: app.processIdentifier)
+        }
     }
 
     func run(_ utterance: String) {
