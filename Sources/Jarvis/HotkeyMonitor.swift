@@ -45,13 +45,16 @@ enum HotkeyChoice: String, CaseIterable, Identifiable {
 /// with no relaunch needed.
 final class HotkeyMonitor {
     var choice: HotkeyChoice = .rightOption { didSet { isDown = false } }
-    var onDown: (() -> Void)?
+    /// Key went down; `true` if Shift was already held (Shift + key = voice command).
+    var onDown: ((Bool) -> Void)?
     var onUp: (() -> Void)?
     var onOtherKey: (() -> Void)?
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var isDown = false
+    /// The current press started with Shift held: letting go of Shift is not a shortcut.
+    private var shiftAtDown = false
 
     var isActive: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
 
@@ -105,6 +108,8 @@ final class HotkeyMonitor {
         case .flagsChanged:
             let code = event.getIntegerValueField(.keyboardEventKeycode)
             guard code == choice.keyCode else {
+                // Shift held from the start of a command press: changing it is fine.
+                if shiftAtDown, code == 56 || code == 60 { return }
                 // Another modifier pressed alongside ours (e.g. ⌥⇧) → it's a shortcut.
                 if isDown { onOtherKey?() }
                 return
@@ -112,7 +117,12 @@ final class HotkeyMonitor {
             let pressed = (event.flags.rawValue & choice.flagMask) != 0
             guard pressed != isDown else { return }
             isDown = pressed
-            pressed ? onDown?() : onUp?()
+            if pressed {
+                shiftAtDown = event.flags.contains(.maskShift)
+                onDown?(shiftAtDown)
+            } else {
+                onUp?()
+            }
         default:
             break
         }

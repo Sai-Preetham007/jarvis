@@ -130,7 +130,9 @@
 
   "app_aliases": {
     "note": "An alias applies only when its target app is installed (in the injected app list).",
-    "Visual Studio Code": ["vs code", "vscode", "code", "visual studio"],
+    "Visual Studio Code": ["vs code", "vscode", "code", "visual studio",
+      "versus code"
+    ],
     "Chrome": ["google chrome"],
     "Google Chrome": ["chrome"],
     "WhatsApp": ["whats app"],

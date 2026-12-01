@@ -96,11 +96,15 @@ struct SettingsView: View {
         Form {
             Section {
                 Toggle("Always listen for “Hey Jarvis”", isOn: $settings.wakeWord)
+                Toggle("“Hey Jarvis” runs commands (instead of typing)", isOn: $settings.wakeRunsCommands)
+                    .disabled(!settings.wakeWord)
                 Picker("Stop after silence", selection: $settings.silenceSeconds) {
                     ForEach([2.0, 3.0, 5.0, 8.0, 12.0], id: \.self) { Text("\(Int($0)) seconds").tag($0) }
                 }
                 .disabled(!settings.wakeWord)
                 Text("Say “Hey Jarvis”, then speak. Say “Stop Jarvis” or “Thanks Jarvis” to finish; those words aren't typed. While this is on, the mic stays open to listen (audio never leaves this Mac). When off, the mic stays closed until you press the hotkey.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text("Commands: “open Spotify”, “switch to Chrome”, “set volume to 40”, “volume up”, “search Google for …”, “open Downloads”, “type …”. Quitting apps, restart, shut down and log out always ask first. With the hotkey: hold Shift, then hold the hotkey and speak a command.")
                     .font(.caption).foregroundStyle(.secondary)
             } header: { Text("Wake word") }
 

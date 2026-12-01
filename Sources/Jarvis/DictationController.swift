@@ -24,6 +24,11 @@ final class DictationController: ObservableObject {
     @Published private(set) var hotkeyActive = false
     /// The owner's enrolled voice ("only my voice"). nil = not set up.
     @Published private(set) var voiceProfile = VoiceProfile.load()
+    /// This session is a voice command (Shift + hotkey, or "Hey Jarvis" with commands on):
+    /// nothing is typed while speaking; the finished sentence is run as a command.
+    @Published private(set) var isCommand = false
+    /// After a command: what Jarvis did ("Opening Spotify"), shown briefly in the overlay.
+    @Published private(set) var feedback = ""
     /// The latest "Hey Jarvis" voice check, for Settings (e.g. "Ignored: not your voice (0.21)").
     @Published private(set) var lastVoiceCheck = ""
 
@@ -31,6 +36,10 @@ final class DictationController: ObservableObject {
     private let engine = SpeechEngine()
     private let injector = TextInjector()
     private let hotkey = HotkeyMonitor()
+    private lazy var commands = VoiceCommands(injector: injector)
+    /// Shift was held when the hotkey went down: the next hotkey session is a command.
+    private var shiftAtPress = false
+    private var feedbackTask: Task<Void, Never>?
     private var gesture = HotkeyGesture()
     private var trigger: Trigger = .hotkey
     private var stopRequested = false
@@ -66,7 +75,12 @@ final class DictationController: ObservableObject {
 
         hotkey.choice = settings.hotkey
         // The event tap delivers on the main run loop.
-        hotkey.onDown = { [weak self] in MainActor.assumeIsolated { self?.apply(self?.gesture.keyDown(at: Self.now)) } }
+        hotkey.onDown = { [weak self] shift in
+            MainActor.assumeIsolated {
+                self?.shiftAtPress = shift
+                self?.apply(self?.gesture.keyDown(at: Self.now))
+            }
+        }
         hotkey.onUp = { [weak self] in MainActor.assumeIsolated { self?.apply(self?.gesture.keyUp(at: Self.now)) } }
         hotkey.onOtherKey = { [weak self] in MainActor.assumeIsolated { self?.apply(self?.gesture.otherKeyPressed()) } }
         restartHotkeyMonitor()
@@ -82,6 +96,16 @@ final class DictationController: ObservableObject {
         // Silence detection for voice-started dictation.
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkSilence() }
+        }
+        commands.onFeedback = { [weak self] msg in self?.showFeedback(msg) }
+    }
+
+    private func showFeedback(_ msg: String) {
+        feedback = msg
+        feedbackTask?.cancel()
+        feedbackTask = Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            if !Task.isCancelled { feedback = "" }
         }
     }
 
@@ -189,6 +213,7 @@ final class DictationController: ObservableObject {
         rejectedWakes = 0
         recheckOnFinal = false
         trigger = .voice
+        isCommand = settings.wakeRunsCommands
         state = .listening
         stopRequested = false
         stopPhraseOutput = nil
@@ -281,13 +306,15 @@ final class DictationController: ObservableObject {
         guard state == .listening, trigger == .voice else { return }
         let said = !output().isEmpty
         let now = Self.now
-        if said, now - lastSpeechAt > silenceToStop { stop() }
+        let quiet = isCommand ? min(silenceToStop, 1.5) : silenceToStop
+        if said, now - lastSpeechAt > quiet { stop() }
         else if !said, now - dictationStartedAt > nothingSaidTimeout { stop() }
     }
 
     // MARK: Menu actions
 
     func toggleFromMenu() {
+        shiftAtPress = false
         if isActive { stop() } else { start() }
         gesture.reset()
     }
@@ -343,6 +370,7 @@ final class DictationController: ObservableObject {
         }
         state = .starting
         trigger = .hotkey
+        isCommand = shiftAtPress
         stopRequested = false
         stopPhraseOutput = nil
         cancelRequested = false
@@ -394,7 +422,8 @@ final class DictationController: ObservableObject {
         state = .finishing
         Task {
             await engine.cancel()
-            if settings.insertMode == .live { injector.update(to: "") }
+            if settings.insertMode == .live, !isCommand { injector.update(to: "") }
+            isCommand = false
             transcript = Transcript()
             state = .idle
             level = 0
@@ -443,11 +472,17 @@ final class DictationController: ObservableObject {
     }
 
     private func typeCurrent() {
+        if isCommand { return }
         if settings.insertMode == .live { injector.update(to: output()) }
     }
 
     private func commit() {
         let text = output()
+        if isCommand {
+            isCommand = false
+            commands.run(text)
+            return
+        }
         switch settings.insertMode {
         case .live: injector.update(to: text)
         case .pasteWhenDone: injector.paste(text)

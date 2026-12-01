@@ -27,6 +27,9 @@ final class AppSettings: ObservableObject {
     /// Listen for "Hey Jarvis" to start dictation hands-free (keeps the mic on).
     /// Off by default: the mic stays closed until you press the hotkey.
     @Published var wakeWord: Bool { didSet { d.set(wakeWord, forKey: "wakeWord") } }
+    /// "Hey Jarvis, open Spotify": what follows the wake word is run as a command
+    /// instead of being typed. (Shift + hotkey is always a command.)
+    @Published var wakeRunsCommands: Bool { didSet { d.set(wakeRunsCommands, forKey: "wakeRunsCommands") } }
     /// After "Hey Jarvis", stop once you've been quiet this long.
     @Published var silenceSeconds: Double { didSet { d.set(silenceSeconds, forKey: "silenceSeconds") } }
     /// Only the enrolled owner's voice can start dictation with "Hey Jarvis".
@@ -53,6 +56,7 @@ final class AppSettings: ObservableObject {
         playSounds = d.object(forKey: "playSounds") as? Bool ?? true
         showOverlay = d.object(forKey: "showOverlay") as? Bool ?? true
         wakeWord = d.object(forKey: "wakeWord") as? Bool ?? false
+        wakeRunsCommands = d.object(forKey: "wakeRunsCommands") as? Bool ?? true
         silenceSeconds = d.object(forKey: "silenceSeconds") as? Double ?? 3
         voiceLock = d.object(forKey: "voiceLock") as? Bool ?? true
         voiceStrictness = VoiceStrictness(rawValue: d.string(forKey: "voiceStrictness") ?? "") ?? .balanced

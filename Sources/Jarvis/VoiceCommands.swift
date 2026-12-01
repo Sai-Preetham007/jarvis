@@ -1,0 +1,183 @@
+import AppKit
+
+/// Voice commands: a finished utterance → the Rust router (`jarvis-route`, bundled in
+/// the app) → a typed action → done on this Mac. The router only *decides*; this file
+/// is the one place that *acts*. Destructive actions (quit an app, restart, shut down,
+/// log out) always ask first.
+@MainActor
+final class VoiceCommands {
+    /// One line for the overlay, e.g. "Opened Spotify" or "Not a command: …".
+    var onFeedback: ((String) -> Void)?
+    private let injector: TextInjector
+
+    init(injector: TextInjector) {
+        self.injector = injector
+    }
+
+    func run(_ utterance: String) {
+        let text = utterance.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { onFeedback?("Didn't hear a command"); return }
+        let apps = InstalledApps.scan()
+        Task.detached {
+            let result = Self.route(text, apps: Array(apps.keys))
+            await MainActor.run { self.handle(result, utterance: text, apps: apps) }
+        }
+    }
+
+    // MARK: Routing (runs the bundled jarvis-route; ~10 ms)
+
+    private nonisolated static func route(_ text: String, apps: [String]) -> [String: Any]? {
+        guard let exe = Bundle.main.url(forAuxiliaryExecutable: "jarvis-route") else {
+            NSLog("Jarvis: jarvis-route missing from the app bundle")
+            return nil
+        }
+        let p = Process()
+        p.executableURL = exe
+        // No routines yet (an empty list, not the CLI's demo routines).
+        p.arguments = ["--apps", apps.filter { !$0.contains(",") }.joined(separator: ","), "--routines", "", text]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { NSLog("Jarvis: jarvis-route failed: \(error)"); return nil }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        guard let line = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return line["resolution"] as? [String: Any]
+    }
+
+    private func handle(_ resolution: [String: Any]?, utterance: String, apps: [String: URL]) {
+        guard let resolution else { onFeedback?("Command router unavailable"); return }
+        NSLog("Jarvis: command “\(utterance)” → \(resolution)")
+        if let r = resolution["Action"] as? [String: Any],
+           let action = r["action"] as? [String: Any],
+           let (kind, value) = action.first.map({ ($0.key, $0.value as? [String: Any] ?? [:]) }) as (String, [String: Any])? {
+            perform(kind, value, apps: apps)
+        } else if let a = resolution["Ambiguous"] as? [String: Any] {
+            let c = (a["candidates"] as? [String] ?? []).joined(separator: " or ")
+            onFeedback?("Which one? \(c)")
+            sound("Basso")
+        } else {
+            let u = resolution["Unknown"] as? [String: Any]
+            let hint = u?["hint"] as? String
+            onFeedback?(hint ?? "Not a command: “\(utterance)”")
+            sound("Basso")
+        }
+    }
+
+    // MARK: Actions
+
+    private func perform(_ kind: String, _ v: [String: Any], apps: [String: URL]) {
+        switch kind {
+        case "OpenApp", "SwitchApp":
+            guard let name = v["name"] as? String, let url = apps[name] else { return fail("App not found") }
+            let cfg = NSWorkspace.OpenConfiguration()
+            cfg.activates = true
+            NSWorkspace.shared.openApplication(at: url, configuration: cfg) { _, error in
+                if let error { NSLog("Jarvis: open \(name) failed: \(error)") }
+            }
+            done(kind == "OpenApp" ? "Opening \(name)" : "Switching to \(name)")
+
+        case "QuitApp":
+            guard let name = v["name"] as? String else { return fail("App not found") }
+            let running = NSWorkspace.shared.runningApplications.filter {
+                $0.bundleURL == apps[name] || $0.localizedName == name
+            }
+            guard !running.isEmpty else { return fail("\(name) isn't running") }
+            guard ask("Quit \(name)?", button: "Quit") else { return fail("Cancelled") }
+            running.forEach { $0.terminate() }
+            done("Quitting \(name)")
+
+        case "SetVolume":
+            guard let level = v["level"] as? Int else { return fail("Bad volume") }
+            appleScript("set volume output volume \(level)")
+            done("Volume \(level)%")
+
+        case "ChangeVolume":
+            let step = v["step"] as? Int ?? 10
+            let sign = (v["direction"] as? String) == "Down" ? "-" : "+"
+            appleScript("set volume output volume ((output volume of (get volume settings)) \(sign) \(step))")
+            done(sign == "+" ? "Volume up" : "Volume down")
+
+        case "SearchWeb":
+            // The router builds the URL from an allowlisted template; anything else is refused.
+            guard let s = v["url"] as? String, let url = URL(string: s), url.scheme == "https" else { return fail("Bad search") }
+            NSWorkspace.shared.open(url)
+            done("Searching \(v["query"] as? String ?? "")")
+
+        case "OpenFolder":
+            let dirs: [String: FileManager.SearchPathDirectory] =
+                ["Downloads": .downloadsDirectory, "Documents": .documentDirectory, "Desktop": .desktopDirectory]
+            guard let f = v["folder"] as? String, let d = dirs[f],
+                  let url = FileManager.default.urls(for: d, in: .userDomainMask).first else { return fail("Folder not found") }
+            NSWorkspace.shared.open(url)
+            done("Opening \(f)")
+
+        case "TypeText":
+            guard let text = v["text"] as? String else { return }
+            injector.paste(text)
+            done("Typed")
+
+        case "Power":
+            let a = v["action"] as? String ?? ""
+            let (question, button, script): (String, String, String) = switch a {
+            case "Restart": ("Restart this Mac?", "Restart", "restart")
+            case "ShutDown": ("Shut down this Mac?", "Shut Down", "shut down")
+            case "LogOut": ("Log out?", "Log Out", "log out")
+            default: ("", "", "")
+            }
+            guard !script.isEmpty else { return fail("Unknown power action") }
+            // Always confirmed, whatever the router says.
+            guard ask(question, button: button) else { return fail("Cancelled") }
+            appleScript("tell application \"System Events\" to \(script)")
+            done(button)
+
+        default:
+            // RunRoutine: no routines exist yet, so the router never returns it.
+            fail("Not supported yet")
+        }
+    }
+
+    // MARK: Helpers
+
+    private func done(_ msg: String) { onFeedback?(msg); sound("Pop") }
+    private func fail(_ msg: String) { onFeedback?(msg); sound("Basso") }
+
+    private func sound(_ name: String) { NSSound(named: NSSound.Name(name))?.play() }
+
+    private func ask(_ question: String, button: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = question
+        alert.informativeText = "Jarvis heard a voice command that needs your confirmation."
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: button)
+        alert.buttons[0].keyEquivalent = "\r" // Return = Cancel: the safe default
+        alert.buttons[1].keyEquivalent = ""
+        NSApp.activate()
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    private func appleScript(_ source: String) {
+        var error: NSDictionary?
+        NSAppleScript(source: source)?.executeAndReturnError(&error)
+        if let error { NSLog("Jarvis: AppleScript failed: \(error)") }
+    }
+}
+
+/// Apps installed in the usual places: name ("Spotify") → bundle URL.
+enum InstalledApps {
+    static func scan() -> [String: URL] {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser.path
+        let dirs = ["/Applications", "/Applications/Utilities", "/System/Applications",
+                    "/System/Applications/Utilities", "\(home)/Applications"]
+        var apps: [String: URL] = [:]
+        for dir in dirs {
+            for item in (try? fm.contentsOfDirectory(atPath: dir)) ?? [] where item.hasSuffix(".app") {
+                let name = String(item.dropLast(4))
+                if apps[name] == nil { apps[name] = URL(fileURLWithPath: dir).appendingPathComponent(item) }
+            }
+        }
+        apps["Finder"] = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
+        return apps
+    }
+}

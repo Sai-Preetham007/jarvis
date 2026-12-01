@@ -31,6 +31,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] in self?.render($0) }
             .store(in: &bag)
+        // Command results ("Opening Spotify") keep the overlay up for a moment.
+        controller.$feedback
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in self?.feedback = $0; self?.updateOverlay() }
+            .store(in: &bag)
 
         NotificationCenter.default.addObserver(forName: .jarvisNeedsPermissions, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
@@ -96,7 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alwaysListenItem.state = settings.wakeWord ? .on : .off
         controller.restartHotkeyMonitor()
         let hint = controller.hotkeyActive
-            ? "Hold \(settings.hotkey.title) to talk · tap to toggle" + (settings.wakeWord ? " · or say “Hey Jarvis”" : "")
+            ? "Hold \(settings.hotkey.title) to talk · ⇧ Shift + it for a command" + (settings.wakeWord ? " · or say “Hey Jarvis”" : "")
             : "⚠️ Hotkey inactive: grant Accessibility in Settings…"
         menu.items.first?.title = controller.status.isEmpty ? hint : controller.status
     }
@@ -121,7 +126,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         toggleItem?.title = active ? "Stop Dictation" : "Start Dictation"
 
-        if active && settings.showOverlay {
+        overlayActive = active
+        updateOverlay()
+    }
+
+    private var overlayActive = false
+    private var feedback = ""
+
+    private func updateOverlay() {
+        if (overlayActive && settings.showOverlay) || !feedback.isEmpty {
             if !overlay.isVisible { overlay.showAtBottomCenter() }
         } else {
             overlay.orderOut(nil)

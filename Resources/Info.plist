@@ -24,6 +24,8 @@
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Jarvis asks System Events to restart, shut down or log out, only after you confirm a voice command.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Jarvis listens when you dictate (shortcut key or “Hey Jarvis”) and turns your speech into text on this Mac. Audio never leaves your Mac.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
