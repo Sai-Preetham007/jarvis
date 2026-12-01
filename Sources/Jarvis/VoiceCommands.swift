@@ -44,6 +44,17 @@ final class VoiceCommands {
             onPause?()
             return
         }
+        if let mute = muteChange(text) {
+            appleScript("set volume output muted \(mute)")
+            CommandLog.write(text, "OK", mute ? "Muted" : "Unmuted")
+            onFeedback?(mute ? "Sound muted" : "Sound on")
+            sound("Pop")
+            return
+        }
+        if let delta = volumeChange(text) {
+            changeVolume(by: delta)
+            return
+        }
         if let shortcut = Self.windowShortcut(text) {
             // "Close tab" only ever acts on a browser: elsewhere ⌘W would close a document window.
             if shortcut.message == "Close tab", !frontBrowser {
@@ -71,11 +82,57 @@ final class VoiceCommands {
         }
     }
 
+    // MARK: Volume in everyday words ("reduce the sound", "a little louder", "lower the volume by 20")
+
+    /// +/- percentage points, or nil. Every word in the sentence must be a known volume word, so a
+    /// longer sentence that happens to contain "volume" or "louder" never changes anything.
+    private func volumeChange(_ text: String) -> Int? {
+        let ws = cleaned(text).lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        guard (1...9).contains(ws.count) else { return nil }
+        let down: Set<String> = ["reduce", "lower", "decrease", "down", "quieter", "softer", "less", "lesser", "low", "reduced", "lowered"]
+        let up: Set<String> = ["increase", "raise", "up", "louder", "higher", "more", "increased", "raised", "high"]
+        let small: Set<String> = ["little", "bit", "slightly", "slight", "tiny"]
+        let glue: Set<String> = ["the", "a", "volume", "sound", "audio", "it", "please", "turn", "make", "by", "percent", "of",
+                                 "bit", "little", "slightly", "slight", "tiny", "some", "just", "can", "you", "to", "music", "my"]
+        guard ws.allSatisfy({ down.contains($0) || up.contains($0) || glue.contains($0) || Int($0) != nil }) else { return nil }
+        let goesDown = ws.contains { down.contains($0) }, goesUp = ws.contains { up.contains($0) }
+        guard goesDown != goesUp else { return nil }
+        // Needs a volume word, unless it's "louder" / "quieter" / "softer" by itself.
+        guard ws.contains(where: { ["volume", "sound", "audio", "louder", "quieter", "softer", "music"].contains($0) }) else { return nil }
+        var step = ws.contains(where: { small.contains($0) }) ? 5 : 10
+        if let n = ws.compactMap({ Int($0) }).first, (1...100).contains(n) { step = n }
+        return goesDown ? -step : step
+    }
+
+    /// "mute", "mute the sound", "unmute" (the Mac's sound). "Mute Jarvis" is a different command: it pauses Jarvis.
+    private func muteChange(_ text: String) -> Bool? {
+        let ws = cleaned(text).lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        guard (1...5).contains(ws.count), !ws.contains("jarvis") else { return nil }
+        let glue: Set<String> = ["the", "sound", "volume", "audio", "it", "please", "my", "mac", "system", "music", "all"]
+        let verbs = ws.filter { !glue.contains($0) }
+        if verbs == ["mute"] { return true }
+        if verbs == ["unmute"] || verbs == ["un", "mute"] { return false }
+        return nil
+    }
+
+    private func changeVolume(by delta: Int) {
+        appleScript("""
+        set v to (output volume of (get volume settings)) + (\(delta))
+        if v > 100 then set v to 100
+        if v < 0 then set v to 0
+        set volume output volume v
+        """)
+        let msg = delta < 0 ? "Volume down" : "Volume up"
+        CommandLog.write(heard, "OK", "\(msg) \(abs(delta))")
+        onFeedback?(msg)
+        sound("Pop")
+    }
+
     /// The WHOLE sentence must be one of these ("Hey Jarvis" / "Jarvis" in front is ignored).
     private func isPausePhrase(_ text: String) -> Bool {
         let t = cleaned(text).lowercased().trimmingCharacters(in: CharacterSet.letters.inverted)
         let phrases: Set<String> = ["pause", "pause jarvis", "pause listening", "pause listening jarvis", "stop listening",
-                                    "stop listening jarvis", "mute", "mute jarvis", "go to sleep", "go to sleep jarvis",
+                                    "stop listening jarvis", "mute jarvis", "go to sleep", "go to sleep jarvis",
                                     "jarvis pause", "jarvis go to sleep"]
         return phrases.contains(t)
     }
