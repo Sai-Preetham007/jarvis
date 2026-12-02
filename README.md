@@ -90,6 +90,7 @@ their own.
 | Right ⌥ + another key | treated as a normal ⌥ shortcut; dictation is cancelled |
 | Say **"Hey Jarvis, …"** | starts dictation hands-free |
 | Say **"Stop Jarvis"** / **"Thanks Jarvis"** | ends dictation now; the phrase isn't typed (works in hotkey mode too) |
+| Say **"Switch typing to Slack"** | dictation is locked to the app it started in, even if you click away; this moves it to another running app (and brings it forward). The phrase isn't typed. While the locked app isn't in front, your words wait and are typed when you return to it |
 | Stay quiet | voice-started dictation ends after the silence time (Settings: 2–12 s, default 3 s) |
 | Menu-bar mic → Start/Stop | same as tapping |
 
@@ -140,6 +141,7 @@ Sources/
     HotkeyGesture.swift    tap-to-toggle vs hold-to-talk state machine
     WakePhrase.swift       "Hey Jarvis" detection + text after it
     StopPhrase.swift       "Stop Jarvis" / "Thanks Jarvis"
+    SwitchPhrase.swift     "Switch typing to <app>"
     VoiceMatch.swift       voiceprint math + where "Hey Jarvis" was spoken
   CSherpaOnnx/           module map for the sherpa-onnx C API (vendor/, fetched by make)
   Jarvis/                the app
