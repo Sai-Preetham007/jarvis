@@ -9,3 +9,9 @@ DerivedData/
 *.p12
 *.pem
 vendor/
+
+# Local experiments and their build output (not part of the app)
+bench/.venv/
+core/target/
+spikes/**/target/
+spikes/**/build/
