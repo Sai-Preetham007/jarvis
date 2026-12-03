@@ -1,3 +1,8 @@
+> **This repository is archived.** Jarvis is now two apps with their own repos:
+> **Jarvis Dictate** → [github.com/Sai-Preetham007/jarvis-dictate](https://github.com/Sai-Preetham007/jarvis-dictate) ·
+> **Jarvis Control** → [github.com/Sai-Preetham007/jarvis-control](https://github.com/Sai-Preetham007/jarvis-control).
+> The website moved to [sai-preetham007.github.io/jarvis-dictate](https://sai-preetham007.github.io/jarvis-dictate/).
+
 <p align="center"><img src="website/img/logo-loop.webp" width="160" alt="Jarvis logo"></p>
 
 # Jarvis
