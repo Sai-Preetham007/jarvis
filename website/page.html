@@ -369,5 +369,39 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* App marks on the landing cards: the orange mic dot listens, then Dictate types and Control acts */
+.card-head { display: flex; align-items: center; gap: var(--space-4); }
+.card-head .section-label { margin: 0 0 var(--space-1); }
+.card-head h2 { margin: 0; }
+.app-mark { flex: none; width: 56px; height: 56px; overflow: visible; }
+.app-mark * { transform-box: fill-box; transform-origin: center; }
+.am-tile { fill: var(--raised); stroke: var(--hairline-strong); }
+.am-tile.accent { stroke: var(--accent); stroke-width: 1.5; }
+.am-acc { fill: var(--accent); }
+.am-ring { fill: none; stroke: var(--accent); stroke-width: 1.4; }
+.am-ink { fill: var(--text); }
+.am-track { fill: var(--hairline-strong); }
+.am-blue { fill: #5b9bf0; } .am-green { fill: #3fc17a; }
+.am-ring, .am-l, .am-play, .am-pause, .am-knob, .am-fill { animation-duration: 2.8s; animation-iteration-count: infinite; }
+.am-ring { animation-name: am-ring; animation-timing-function: ease-out; animation-duration: 2s; }
+.am-ring.b { animation-delay: 1s; }
+.am-l { animation-name: am-ltr; animation-timing-function: ease-out; font: 500 11px var(--mono); fill: var(--text); }
+.am-l:nth-child(2) { animation-delay: .15s; } .am-l:nth-child(3) { animation-delay: .3s; } .am-l:nth-child(4) { animation-delay: .45s; }
+.am-play { animation-name: am-play; animation-timing-function: ease-in-out; fill: #3fc17a; }
+.am-pause { animation-name: am-pause; animation-timing-function: ease-in-out; fill: #3fc17a; }
+.am-fill { animation-name: am-fill; animation-timing-function: ease-in-out; transform-origin: left center; }
+.am-knob { animation-name: am-knob; animation-timing-function: ease-in-out; fill: var(--text); }
+@keyframes am-ring { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes am-ltr { 0%, 10% { opacity: 0; transform: translateY(3px); } 25%, 80% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; } }
+@keyframes am-play { 0%, 30% { opacity: 1; transform: scale(1); } 40%, 75% { opacity: 0; transform: scale(.4); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes am-pause { 0%, 30% { opacity: 0; transform: scale(.4); } 40%, 75% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.4); } }
+@keyframes am-fill { 0%, 20% { transform: scaleX(.2); } 50%, 80% { transform: scaleX(.75); } 100% { transform: scaleX(.2); } }
+@keyframes am-knob { 0%, 20% { transform: translateX(0); } 50%, 80% { transform: translateX(14px); } 100% { transform: translateX(0); } }
+.app-mark.paused * { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .app-mark * { animation: none !important; }
+  .am-l, .am-pause { opacity: 1; } .am-play { opacity: 0; } .am-fill { transform: scaleX(.6); } .am-knob { transform: translateX(11px); }
+}
 </style>
 

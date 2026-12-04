@@ -392,6 +392,40 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* App marks on the landing cards: the orange mic dot listens, then Dictate types and Control acts */
+.card-head { display: flex; align-items: center; gap: var(--space-4); }
+.card-head .section-label { margin: 0 0 var(--space-1); }
+.card-head h2 { margin: 0; }
+.app-mark { flex: none; width: 56px; height: 56px; overflow: visible; }
+.app-mark * { transform-box: fill-box; transform-origin: center; }
+.am-tile { fill: var(--raised); stroke: var(--hairline-strong); }
+.am-tile.accent { stroke: var(--accent); stroke-width: 1.5; }
+.am-acc { fill: var(--accent); }
+.am-ring { fill: none; stroke: var(--accent); stroke-width: 1.4; }
+.am-ink { fill: var(--text); }
+.am-track { fill: var(--hairline-strong); }
+.am-blue { fill: #5b9bf0; } .am-green { fill: #3fc17a; }
+.am-ring, .am-l, .am-play, .am-pause, .am-knob, .am-fill { animation-duration: 2.8s; animation-iteration-count: infinite; }
+.am-ring { animation-name: am-ring; animation-timing-function: ease-out; animation-duration: 2s; }
+.am-ring.b { animation-delay: 1s; }
+.am-l { animation-name: am-ltr; animation-timing-function: ease-out; font: 500 11px var(--mono); fill: var(--text); }
+.am-l:nth-child(2) { animation-delay: .15s; } .am-l:nth-child(3) { animation-delay: .3s; } .am-l:nth-child(4) { animation-delay: .45s; }
+.am-play { animation-name: am-play; animation-timing-function: ease-in-out; fill: #3fc17a; }
+.am-pause { animation-name: am-pause; animation-timing-function: ease-in-out; fill: #3fc17a; }
+.am-fill { animation-name: am-fill; animation-timing-function: ease-in-out; transform-origin: left center; }
+.am-knob { animation-name: am-knob; animation-timing-function: ease-in-out; fill: var(--text); }
+@keyframes am-ring { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes am-ltr { 0%, 10% { opacity: 0; transform: translateY(3px); } 25%, 80% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; } }
+@keyframes am-play { 0%, 30% { opacity: 1; transform: scale(1); } 40%, 75% { opacity: 0; transform: scale(.4); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes am-pause { 0%, 30% { opacity: 0; transform: scale(.4); } 40%, 75% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.4); } }
+@keyframes am-fill { 0%, 20% { transform: scaleX(.2); } 50%, 80% { transform: scaleX(.75); } 100% { transform: scaleX(.2); } }
+@keyframes am-knob { 0%, 20% { transform: translateX(0); } 50%, 80% { transform: translateX(14px); } 100% { transform: translateX(0); } }
+.app-mark.paused * { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .app-mark * { animation: none !important; }
+  .am-l, .am-pause { opacity: 1; } .am-play { opacity: 0; } .am-fill { transform: scaleX(.6); } .am-knob { transform: translateX(11px); }
+}
 </style>
 
 </head>
@@ -410,8 +444,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8
 <section id="apps" style="padding-top: 0;"><div class="wrap">
 <div class="product-grid">
 <article class="card product-card">
-<p class="section-label">Voice typing</p>
-<h2>Jarvis Dictate</h2>
+<div class="card-head"><svg class="app-mark" viewBox="0 0 44 44" role="img" aria-label="Jarvis Dictate mark: a listening dot, then letters typing"><rect class="am-tile" x="1" y="1" width="42" height="42" rx="11"/><circle class="am-ring" cx="22" cy="14" r="6"/><circle class="am-ring b" cx="22" cy="14" r="6"/><circle class="am-acc" cx="22" cy="14" r="3.6"/><g text-anchor="middle"><text class="am-l" x="12" y="35">H</text><text class="am-l" x="18.5" y="35">e</text><text class="am-l" x="25" y="35">y</text><text class="am-l" x="31.5" y="35">.</text></g></svg><div><p class="section-label">Voice typing</p>
+<h2>Jarvis Dictate</h2></div></div>
 <dl class="sample" aria-label="Example">
 <dt>You say</dt><dd class="said">“Quick update, the build is ready”</dd>
 <dt>Typed</dt><dd>Quick update: the build is ready<span class="caret" aria-hidden="true"></span></dd>
@@ -427,8 +461,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8
 <p class="meta">JarvisDictate.dmg · 40 MB · Free</p>
 </article>
 <article class="card product-card">
-<p class="section-label">Voice control</p>
-<h2>Jarvis Control</h2>
+<div class="card-head"><svg class="app-mark" viewBox="0 0 44 44" role="img" aria-label="Jarvis Control mark: a listening dot, then play, pause and volume"><rect class="am-tile accent" x="1" y="1" width="42" height="42" rx="11"/><circle class="am-ring" cx="22" cy="12" r="5.5"/><circle class="am-acc" cx="22" cy="12" r="3.4"/><path class="am-play" d="M8 24l7 4-7 4z"/><g class="am-pause"><rect x="8" y="24" width="2.6" height="8" rx="1"/><rect x="12.4" y="24" width="2.6" height="8" rx="1"/></g><rect class="am-track" x="19" y="27" width="18" height="2.6" rx="1.3"/><rect class="am-blue am-fill" x="19" y="27" width="18" height="2.6" rx="1.3"/><circle class="am-knob" cx="21" cy="28.3" r="2.8"/></svg><div><p class="section-label">Voice control</p>
+<h2>Jarvis Control</h2></div></div>
 <dl class="sample" aria-label="Example">
 <dt>You say</dt><dd class="said">“Hey Jarvis, open Spotify”</dd>
 <dt>Your Mac</dt><dd>Opens Spotify</dd>
@@ -465,6 +499,15 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8
 </main>
 <footer><div class="wrap"><a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Jarvis</a>
 <span>© 2026 Jarvis. Speech recognition by Apple, on-device.</span></div></footer>
+<script>
+// Pause the app marks' loops while they are off screen
+(function () {
+  var marks = document.querySelectorAll(".app-mark");
+  if (!marks.length || !("IntersectionObserver" in window)) return;
+  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.classList.toggle("paused", !e.isIntersecting); }); });
+  marks.forEach(function (m) { io.observe(m); });
+})();
+</script>
 
 <script>
 // Mobile menu (.nav-toggle in the stylesheet): copies the nav links and the download button into a
