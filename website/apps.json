@@ -3,10 +3,10 @@
   "dictate": {
     "name": "Jarvis Dictate",
     "repo": "https://github.com/Sai-Preetham007/jarvis-dictate",
-    "version": "1.5.1",
-    "tag": "v1.5.1",
+    "version": "1.5.2",
+    "tag": "v1.5.2",
     "dmg": "JarvisDictate.dmg",
-    "size": "41.1 MB",
+    "size": "42.1 MB",
     "page": "https://sai-preetham007.github.io/jarvis-dictate/"
   },
   "control": {
