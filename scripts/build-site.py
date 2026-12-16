@@ -81,11 +81,11 @@ def shell(head_part, title, desc, path, body, root):
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:url" content="{SITE_URL}{path}">
-<meta property="og:image" content="{SITE_URL}img/og.jpg">
+<meta property="og:image" content="{SITE_URL}img/og.jpg?flare=1">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="{SITE_URL}{path}">
-<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
-<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png?flare=1">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png?flare=1">
 {preloads}
 <style>html{{-webkit-text-size-adjust:100%}} body{{margin:0}} [hidden]{{display:none!important}}</style>
 {head}</head>
