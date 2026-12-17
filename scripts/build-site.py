@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Builds the Jarvis home page (the landing page for both apps) from website/.
+"""Builds the Jarvis home page from website/.
 
   python3 scripts/build-site.py
 
 - docs/   GitHub Pages site at sai-preetham007.github.io/jarvis/: the landing page, with fonts and
-          images next to it. The apps' own sites are jarvis-dictate and jarvis-control.
+          images next to it.
 """
 import re
 import json
@@ -29,21 +29,21 @@ PRELOAD = ["instrument-sans-400.woff2", "familjen-grotesk-700.woff2"]  # hero te
 
 
 NAV_JS = """<script>
-// Mobile menu (.nav-toggle in the stylesheet): copies the nav links and the download button into a
+// Mobile menu (.nav-toggle in the stylesheet): copies the nav links into a
 // panel under the bar. It closes on a link tap, on Escape and on a second tap of the button.
 (function () {
   var nav = document.querySelector(".nav"), btn = nav && nav.querySelector(".nav-toggle");
   if (!btn) return;
   var panel = document.createElement("div"), inner = document.createElement("div");
   panel.className = "nav-panel"; panel.id = "nav-panel"; panel.hidden = true; inner.className = "wrap";
-  nav.querySelectorAll(".nav-links a, .wrap > .btn").forEach(function (a) { inner.appendChild(a.cloneNode(true)); });
+  nav.querySelectorAll(".nav-links a").forEach(function (a) { inner.appendChild(a.cloneNode(true)); });
   panel.appendChild(inner); nav.appendChild(panel);
   function set(open) { btn.setAttribute("aria-expanded", String(open)); panel.hidden = !open; }
   btn.hidden = false;
   btn.addEventListener("click", function () { set(btn.getAttribute("aria-expanded") !== "true"); });
   panel.addEventListener("click", function (e) { if (e.target.closest("a")) set(false); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !panel.hidden) { set(false); btn.focus(); } });
-  window.matchMedia("(min-width: 761px)").addEventListener("change", function (e) { if (e.matches) set(false); });
+  window.matchMedia("(min-width: 901px)").addEventListener("change", function (e) { if (e.matches) set(false); });
 })();
 </script>"""
 
@@ -81,7 +81,7 @@ def shell(head_part, title, desc, path, body, root):
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:url" content="{SITE_URL}{path}">
-<meta property="og:image" content="{SITE_URL}img/og.jpg?flare=1">
+<meta property="og:image" content="{SITE_URL}img/og.jpg?flare=2">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="{SITE_URL}{path}">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png?flare=1">
@@ -98,18 +98,7 @@ def shell(head_part, title, desc, path, body, root):
 
 
 def fill(text, apps):
-    """Swap {{DICTATE_*}} / {{CONTROL_*}} placeholders for the values in website/apps.json."""
-    for key in ("dictate", "control"):
-        a, K = apps[key], key.upper()
-        repo = a["repo"]
-        for ph, val in {
-            "VERSION": a["version"], "DMG": a["dmg"], "SIZE": a["size"],
-            "DMG_URL": f"{repo}/releases/download/{a['tag']}/{a['dmg']}",
-            "NOTES_URL": f"{repo}/releases/tag/{a['tag']}",
-            "PAGE": a.get("page", ""),
-        }.items():
-            text = text.replace("{{" + f"{K}_{ph}" + "}}", val)
-    text = text.replace("{{HOME_URL}}", apps["home"])
+    text = text.replace("{{DICTATE_PAGE}}", apps["dictate"]["page"])
     assert "{{" not in text, "unfilled placeholder"
     return text
 
@@ -130,11 +119,11 @@ def main():
     (DOCS / "fonts").mkdir()
     (DOCS / ".nojekyll").write_text("")  # serve files as-is, no Jekyll build step
 
-    # --- Landing page: the site root (choose an app) ----------------------------------
+    # --- Landing page: the site root ----------------------------------
     landing = fill((SRC / "landing.html").read_text(), apps)
     (DOCS / "index.html").write_text(shell(
-        head_part, "Jarvis for Mac: voice typing and voice control",
-        "Two separate voice apps for Mac: Jarvis Dictate types what you say, Jarvis Control also runs your Mac by voice.",
+        head_part, "Jarvis Dictate for Mac and Windows",
+        "Speak and see your words appear in the app you are using. Jarvis Dictate runs on your computer.",
         "", landing, ""))
 
     for f in (SRC / "img").iterdir():
